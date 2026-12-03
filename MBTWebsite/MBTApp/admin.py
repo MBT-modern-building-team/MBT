@@ -382,7 +382,8 @@ class BannerDownloadAdmin(MBTModelAdmin):
 
 @admin.register(models.SurveyResponse)
 class SurveyResponseAdmin(admin.ModelAdmin):
-    list_display = ('created_at', 'company_name', 'person_name', 'liczba_odpowiedzi', 'email_sent')
+    list_display = ('created_at', 'company_name', 'person_name', 'rola', 'nps', 'referencja',
+                    'kontakt', 'liczba_odpowiedzi', 'email_sent')
     list_filter = ('email_sent', 'created_at')
     search_fields = ('company_name', 'person_name')
     date_hierarchy = 'created_at'
@@ -392,7 +393,37 @@ class SurveyResponseAdmin(admin.ModelAdmin):
               'odpowiedzi', 'ip_address', 'user_agent')
     readonly_fields = fields
 
-    @admin.display(description='Udzielone odpowiedzi')
+    @staticmethod
+    def _ans(obj, id):
+        from MBTApp.survey_wizerunek import answer_by_id
+        return answer_by_id(obj.answers, id)
+
+    @admin.display(description='Rola')
+    def rola(self, obj):
+        return self._ans(obj, 'rola') or '–'
+
+    @admin.display(description='NPS')
+    def nps(self, obj):
+        return self._ans(obj, 'nps') or '–'
+
+    @admin.display(description='Referencja')
+    def referencja(self, obj):
+        from MBTApp import survey_wizerunek as s
+        z = self._ans(obj, 'zgody') or ''
+        if s.ZGODA_REF_Z_NAZWA in z:
+            return 'z nazwą firmy'
+        if s.ZGODA_REF_BEZ_NAZWY in z:
+            return 'bez nazwy firmy'
+        return '–'
+
+    @admin.display(description='Prośba o kontakt')
+    def kontakt(self, obj):
+        from MBTApp import survey_wizerunek as s
+        if s.ZGODA_KONTAKT not in (self._ans(obj, 'zgody') or ''):
+            return '–'
+        return self._ans(obj, 'kontakt') or 'tak (bez danych)'
+
+    @admin.display(description='Wypełnione pola')
     def liczba_odpowiedzi(self, obj):
         answered = sum(1 for a in (obj.answers or []) if a.get('answer') != 'Brak odpowiedzi')
         return f'{answered} / {len(obj.answers or [])}'
@@ -406,6 +437,27 @@ class SurveyResponseAdmin(admin.ModelAdmin):
             ((a.get('question', ''), a.get('answer', '')) for a in (obj.answers or [])),
         )
         return format_html('<table style="border-collapse:collapse">{}</table>', rows)
+
+    def changelist_view(self, request, extra_context=None):
+        """Nad listą: NPS dla aktualnie wyświetlanych (przefiltrowanych) odpowiedzi."""
+        response = super().changelist_view(request, extra_context)
+        try:
+            qs = response.context_data['cl'].queryset
+        except (AttributeError, KeyError):
+            return response
+        scores = []
+        for r in qs.only('answers'):
+            v = self._ans(r, 'nps')
+            if v is not None and v.isdigit():
+                scores.append(int(v))
+        if scores:
+            promoters = sum(1 for x in scores if x >= 9)
+            detractors = sum(1 for x in scores if x <= 6)
+            nps = round(100 * (promoters - detractors) / len(scores))
+            from django.contrib import messages as dj_messages
+            dj_messages.info(request, f'NPS: {nps:+d} (odpowiedzi z oceną: {len(scores)}; '
+                                      f'polecający 9–10: {promoters}, krytycy 0–6: {detractors})')
+        return response
 
     @admin.action(description='Eksportuj zaznaczone do CSV')
     def export_csv(self, request, queryset):

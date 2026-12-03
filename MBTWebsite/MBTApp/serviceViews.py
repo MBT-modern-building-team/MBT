@@ -4,6 +4,7 @@ logger = logging.getLogger(__name__)
 from django.shortcuts import render, redirect
 from django.utils.translation import gettext_lazy as _
 from MBTApp import mbt_orm
+from MBTApp import survey_wizerunek as survey
 
 
 def service(request):
@@ -233,33 +234,28 @@ def ankieta_wizerunek(request):
         person_raw = request.POST.get('person_name', '').strip()[:300]
         company_name = company_raw or 'Nie podano'
         person_name = person_raw or 'Nie podano'
-        answers_data = []
+        answers_data = survey.collect_answers(request.POST, identified=bool(company_raw and person_raw))
 
         message_body = "Wypełniono nową Ankietę Wizerunkową MBT:\n\n"
         message_body += f"Firma: {company_name}\n"
-        message_body += f"Osoba: {person_name}\n\n"
+        message_body += f"Osoba: {person_name}\n"
+        answered = sum(1 for a in answers_data if a['answer'] != survey.BRAK)
+        message_body += f"Wypełnione pola: {answered} z {len(answers_data)}\n"
+        nps_val = survey.answer_by_id(answers_data, 'nps')
+        consents = survey.answer_by_id(answers_data, 'zgody') or ''
+        flags = []
+        if nps_val is not None:
+            flags.append(f"NPS {nps_val}")
+            message_body += f"NPS (0–10): {nps_val}\n"
+        if survey.ZGODA_REF_Z_NAZWA in consents or survey.ZGODA_REF_BEZ_NAZWY in consents:
+            flags.append("zgoda na referencję")
+        if survey.ZGODA_KONTAKT in consents:
+            flags.append("PROŚBA O KONTAKT")
+            message_body += f"Kontakt: {survey.answer_by_id(answers_data, 'kontakt') or 'nie podano'}\n"
+        message_body += "\n"
         message_body += "=" * 40 + "\n\n"
-
-        # Pytania w kolejności numerów (q1_title, q2_title, ...)
-        q_keys = sorted(
-            [k for k in request.POST.keys() if k.startswith('q') and k.endswith('_title') and k[1:].split('_')[0].isdigit()],
-            key=lambda x: int(x[1:].split('_')[0]),
-        )
-
-        for title_key in q_keys:
-            q_idx = title_key.split('_')[0]  # np. "q1"
-            q_title = request.POST.get(title_key, '')
-
-            answers = [a.strip() for a in request.POST.getlist(q_idx) if a.strip()]
-            other = request.POST.get(f"{q_idx}_other", '').strip()
-
-            if 'Inne' in answers and other:
-                answers.remove('Inne')
-                answers.append(f'Inne: {other}')
-
-            ans_str = ", ".join(answers) if answers else "Brak odpowiedzi"
-            message_body += f"{q_title}\nOdp: {ans_str}\n\n"
-            answers_data.append({'question': q_title, 'answer': ans_str})
+        for a in answers_data:
+            message_body += f"{a['question']}\nOdp: {a['answer']}\n\n"
 
         # Najpierw zapis w bazie — odpowiedzi nie przepadną, nawet gdy mail nie wyjdzie.
         response_obj = None
@@ -277,7 +273,7 @@ def ankieta_wizerunek(request):
         except Exception:
             logger.exception("Ankieta wizerunkowa: błąd zapisu w bazie")
 
-        subject = f"Nowa Ankieta Wizerunkowa MBT - {company_name}"
+        subject = f"Nowa Ankieta Wizerunkowa MBT - {company_name}" + (f" ({', '.join(flags)})" if flags else "")
         recipient = 'm.dziubek@mbt.pl'
 
         try:
@@ -304,6 +300,7 @@ def ankieta_wizerunek(request):
         return redirect('ankieta_wizerunek')
 
     data = {
+        'sections': survey.numbered_sections(),
         'title': _('Ankieta Wizerunkowa'),
         'subTitle': _('Ankieta'),
         'site': mbt_orm.get_site(lang),
