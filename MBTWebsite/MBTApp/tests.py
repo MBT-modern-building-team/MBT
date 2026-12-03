@@ -3,7 +3,7 @@ import re
 from unittest import mock
 
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 
 
 @override_settings(SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=['*'])
@@ -211,3 +211,37 @@ class PortfolioContentTests(TestCase):
         for code, needle in (('en', 'Our leadership'), ('de', 'Unsere Führung'), ('cs', 'Naše vedení'),
                              ('sk', 'Naše vedenie'), ('hu', 'Vezetőségünk'), ('uk', 'Наше керівництво')):
             self.assertIn(needle, self._html(code), code)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=['*'])
+class AdminLoginCsrfTests(TestCase):
+    """Drugie wysłanie formularza logowania (stary token CSRF) nie daje 403."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        get_user_model().objects.create_superuser('csrfadmin', 'a@example.com', 'haslo-testowe-123')
+        self.client = Client(enforce_csrf_checks=True)
+
+    def _token(self):
+        html = self.client.get('/admin/login/?next=/admin/').content.decode()
+        return re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', html).group(1)
+
+    def test_double_submit_redirects_to_next(self):
+        data = {'csrfmiddlewaretoken': self._token(), 'username': 'csrfadmin',
+                'password': 'haslo-testowe-123', 'next': '/admin/'}
+        first = self.client.post('/admin/login/?next=/admin/', data)
+        self.assertEqual(first.status_code, 302)
+        second = self.client.post('/admin/login/?next=/admin/', data)
+        self.assertEqual(second.status_code, 302)
+        self.assertEqual(second['Location'], '/admin/')
+
+    def test_anonymous_bad_token_gets_fresh_form(self):
+        self._token()
+        resp = self.client.post('/admin/login/?next=/admin/', {
+            'csrfmiddlewaretoken': 'x' * 64, 'username': 'a', 'password': 'b'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp['Location'], '/admin/login/?next=/admin/')
+
+    def test_other_paths_still_403(self):
+        resp = self.client.post('/admin/MBTApp/', {})
+        self.assertEqual(resp.status_code, 403)

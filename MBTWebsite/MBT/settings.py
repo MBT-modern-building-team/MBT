@@ -48,6 +48,8 @@ else:
 
 CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app', 'https://*.mbt.pl', 'https://mbt.pl']
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Podwójne wysłanie formularza logowania nie kończy się błędem 403 (patrz error_handlers.csrf_failure).
+CSRF_FAILURE_VIEW = 'MBTApp.error_handlers.csrf_failure'
 
 # Ciasteczka tylko przez HTTPS na produkcji (sesje są w podpisanych ciasteczkach,
 # więc to one przenoszą zalogowanie do panelu admina).
