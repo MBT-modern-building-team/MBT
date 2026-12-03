@@ -509,3 +509,27 @@ class Sector(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class SurveyResponse(models.Model):
+    """Odpowiedź na Ankietę Wizerunkową MBT (/ankieta-wizerunek/)."""
+
+    created_at = models.DateTimeField('Data wysłania', auto_now_add=True)
+    company_name = models.CharField('Firma', max_length=300, blank=True)
+    person_name = models.CharField('Imię i nazwisko', max_length=300, blank=True)
+    answers = models.JSONField(
+        'Odpowiedzi', default=list, blank=True,
+        help_text='Lista {"question": ..., "answer": ...} w kolejności pytań',
+    )
+    email_sent = models.BooleanField('Mail wysłany', default=False)
+    ip_address = models.GenericIPAddressField('IP', null=True, blank=True)
+    user_agent = models.CharField('User Agent', max_length=500, blank=True)
+
+    class Meta:
+        verbose_name = 'Odpowiedź na ankietę wizerunkową'
+        verbose_name_plural = 'Ankieta wizerunkowa — odpowiedzi'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        who = self.company_name or self.person_name or 'anonimowo'
+        return f'{who} — {self.created_at:%Y-%m-%d %H:%M}'

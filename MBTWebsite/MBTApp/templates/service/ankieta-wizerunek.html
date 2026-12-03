@@ -3,7 +3,7 @@
 {% load i18n %}
 
 {% block content %}
-<div class="breadcumb-wrapper " data-bg-src="{% static 'img/bg/breadcumb-bg.jpg' %}">
+<div class="breadcumb-wrapper " data-bg-src="{% static 'img/bg/breadcrumb-bg.png' %}">
     <div class="container">
         <div class="breadcumb-content">
             <h1 class="breadcumb-title">Ankieta Wizerunkowa</h1>
@@ -41,6 +41,10 @@
 
                 <form action="{% url 'ankieta_wizerunek' %}" method="POST" class="contact-form ajax-contact p-5 mt-5 shadow rounded bg-white">
                     {% csrf_token %}
+                    <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+                        <label for="ankieta_website">Nie wypełniaj tego pola</label>
+                        <input type="text" name="website" id="ankieta_website" tabindex="-1" autocomplete="off">
+                    </div>
                     
                     <div class="row mb-5">
                         <div class="col-md-6 form-group">
@@ -84,7 +88,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">2. Jakie 3 słowa lub skojarzenia przychodzą Państwu na myśl, gdy słyszą Państwo „MBT”?</label>
-                        <textarea name="q2" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q2" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q2_title" value="2. Jakie 3 słowa lub skojarzenia przychodzą Państwu na myśl, gdy słyszą Państwo „MBT”?">
                     </div>
 
@@ -300,7 +304,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">11. Czy zmieniliby Państwo coś w obecnym logo lub identyfikacji wizualnej MBT? Jeśli tak, co?</label>
-                        <textarea name="q11" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q11" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q11_title" value="11. Czy zmieniliby Państwo coś w obecnym logo lub identyfikacji wizualnej MBT? Jeśli tak, co?">
                     </div>
 
@@ -414,7 +418,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">16. Jakie elementy oznakowania inwestycji lub materiałów promocyjnych MBT warto Państwa zdaniem poprawić?</label>
-                        <textarea name="q16" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q16" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q16_title" value="16. Jakie elementy oznakowania inwestycji lub materiałów promocyjnych MBT warto Państwa zdaniem poprawić?">
                     </div>
 
@@ -501,7 +505,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">20. Jakich informacji lub elementów najbardziej brakuje Państwu na stronie MBT?</label>
-                        <textarea name="q20" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q20" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q20_title" value="20. Jakich informacji lub elementów najbardziej brakuje Państwu na stronie MBT?">
                     </div>
 
@@ -533,7 +537,7 @@
                     <h3 class="mt-5 mb-4 text-theme border-bottom pb-2">V. Komunikacja i adres e-mail</h3>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
-                        <label class="fw-bold mb-3 d-block text-dark">22. Jak oceniają Państwo obecny adres e-mail MBT: `hi@mbt.pl`?</label>
+                        <label class="fw-bold mb-3 d-block text-dark">22. Jak oceniają Państwo obecny adres e-mail MBT: hi@mbt.pl?</label>
                         <div class="d-flex flex-wrap gap-4">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="q22" id="q22_1" value="1">
@@ -556,11 +560,11 @@
                                 <label class="form-check-label" for="q22_5">5</label>
                             </div>
                         </div>
-                        <input type="hidden" name="q22_title" value="22. Jak oceniają Państwo obecny adres e-mail MBT: `hi@mbt.pl`?">
+                        <input type="hidden" name="q22_title" value="22. Jak oceniają Państwo obecny adres e-mail MBT: hi@mbt.pl?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
-                        <label class="fw-bold mb-3 d-block text-dark">23. Czy adres `hi@mbt.pl` jest dla Państwa łatwy do zapamiętania?</label>
+                        <label class="fw-bold mb-3 d-block text-dark">23. Czy adres hi@mbt.pl jest dla Państwa łatwy do zapamiętania?</label>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="q23" id="q23_0" value="Zdecydowanie tak">
                             <label class="form-check-label" for="q23_0">Zdecydowanie tak</label>
@@ -581,18 +585,18 @@
                             <input class="form-check-input" type="radio" name="q23" id="q23_4" value="Zdecydowanie nie">
                             <label class="form-check-label" for="q23_4">Zdecydowanie nie</label>
                         </div>
-                        <input type="hidden" name="q23_title" value="23. Czy adres `hi@mbt.pl` jest dla Państwa łatwy do zapamiętania?">
+                        <input type="hidden" name="q23_title" value="23. Czy adres hi@mbt.pl jest dla Państwa łatwy do zapamiętania?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">24. Która forma adresu kontaktowego wydaje się Państwu bardziej odpowiednia dla firmy budowlanej działającej w segmencie B2B?</label>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q24" id="q24_0" value="`hi@mbt.pl`">
-                            <label class="form-check-label" for="q24_0">`hi@mbt.pl`</label>
+                            <input class="form-check-input" type="radio" name="q24" id="q24_0" value="hi@mbt.pl">
+                            <label class="form-check-label" for="q24_0">hi@mbt.pl</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q24" id="q24_1" value="`biuro@mbt.pl`">
-                            <label class="form-check-label" for="q24_1">`biuro@mbt.pl`</label>
+                            <input class="form-check-input" type="radio" name="q24" id="q24_1" value="biuro@mbt.pl">
+                            <label class="form-check-label" for="q24_1">biuro@mbt.pl</label>
                         </div>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="q24" id="q24_2" value="Obie są odpowiednie">
@@ -740,30 +744,30 @@
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
-                        <label class="fw-bold mb-3 d-block text-dark">30. Co jedna rzecz najbardziej zwiększyłaby Państwa zaufanie do marki MBT i sprawiłaby, że jeszcze chętniej rekomendowaliby Państwo firmę innym inwestorom?</label>
-                        <textarea name="q30" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
-                        <input type="hidden" name="q30_title" value="30. Co jedna rzecz najbardziej zwiększyłaby Państwa zaufanie do marki MBT i sprawiłaby, że jeszcze chętniej rekomendowaliby Państwo firmę innym inwestorom?">
+                        <label class="fw-bold mb-3 d-block text-dark">30. Jaka jedna rzecz najbardziej zwiększyłaby Państwa zaufanie do marki MBT i sprawiłaby, że jeszcze chętniej rekomendowaliby Państwo firmę innym inwestorom?</label>
+                        <textarea name="q30" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
+                        <input type="hidden" name="q30_title" value="30. Jaka jedna rzecz najbardziej zwiększyłaby Państwa zaufanie do marki MBT i sprawiłaby, że jeszcze chętniej rekomendowaliby Państwo firmę innym inwestorom?">
                     </div>
 
                     <h3 class="mt-5 mb-4 text-theme border-bottom pb-2">VII. Kierunek przyszłej identyfikacji wizualnej MBT</h3>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">31. Czy jest coś, czego Państwa zdaniem MBT zdecydowanie nie powinno zmieniać w swoim obecnym wizerunku lub sposobie działania?</label>
-                        <textarea name="q31" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q31" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q31_title" value="31. Czy jest coś, czego Państwa zdaniem MBT zdecydowanie nie powinno zmieniać w swoim obecnym wizerunku lub sposobie działania?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">32. Czy chcieliby Państwo przekazać nam dodatkowe uwagi dotyczące marki MBT, naszej komunikacji lub współpracy?</label>
-                        <textarea name="q32" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q32" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q32_title" value="32. Czy chcieliby Państwo przekazać nam dodatkowe uwagi dotyczące marki MBT, naszej komunikacji lub współpracy?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">33. Gdyby mieli Państwo opisać idealny wizerunek MBT, jakie 3–5 cech powinien on komunikować?</label>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="q33" id="q33_0" value="* Profesjonalizm">
-                            <label class="form-check-label" for="q33_0">* Profesjonalizm</label>
+                            <input class="form-check-input" type="checkbox" name="q33" id="q33_0" value="Profesjonalizm">
+                            <label class="form-check-label" for="q33_0">Profesjonalizm</label>
                         </div>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="checkbox" name="q33" id="q33_1" value="Stabilność">
@@ -901,7 +905,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">36. Jak powinna wyglądać komunikacja wizualna MBT, aby wyróżniać firmę na tle konkurencji?</label>
-                        <textarea name="q36" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q36" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q36_title" value="36. Jak powinna wyglądać komunikacja wizualna MBT, aby wyróżniać firmę na tle konkurencji?">
                     </div>
 
@@ -932,7 +936,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">38. Jakie elementy powinny być najbardziej charakterystyczne dla marki MBT, aby można było rozpoznać ją bez czytania nazwy firmy?</label>
-                        <textarea name="q38" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q38" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q38_title" value="38. Jakie elementy powinny być najbardziej charakterystyczne dla marki MBT, aby można było rozpoznać ją bez czytania nazwy firmy?">
                     </div>
 
@@ -963,13 +967,13 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">40. Gdyby mieli Państwo wskazać jeden element obecnej identyfikacji MBT, który warto zachować bez zmian, co by to było?</label>
-                        <textarea name="q40" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q40" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q40_title" value="40. Gdyby mieli Państwo wskazać jeden element obecnej identyfikacji MBT, który warto zachować bez zmian, co by to było?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">41. Gdyby mieli Państwo wskazać jeden element identyfikacji MBT, który zdecydowanie wymaga zmiany, co by to było?</label>
-                        <textarea name="q41" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q41" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q41_title" value="41. Gdyby mieli Państwo wskazać jeden element identyfikacji MBT, który zdecydowanie wymaga zmiany, co by to było?">
                     </div>
 
@@ -1051,49 +1055,49 @@
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
-                        <label class="fw-bold mb-3 d-block text-dark">45. Jakie treści publikowane przez MBT są dla Państwa najbardziej wartościowe?</label>
+                        <label class="fw-bold mb-3 d-block text-dark">45. Jakie treści publikowane przez MBT są dla Państwa najbardziej wartościowe? <span class="fw-normal text-muted">(można zaznaczyć kilka)</span></label>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_0" value="Zdjęcia i filmy z realizacji">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_0" value="Zdjęcia i filmy z realizacji">
                             <label class="form-check-label" for="q45_0">Zdjęcia i filmy z realizacji</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_1" value="Prezentacja gotowych obiektów">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_1" value="Prezentacja gotowych obiektów">
                             <label class="form-check-label" for="q45_1">Prezentacja gotowych obiektów</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_2" value="Postęp prac na budowie">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_2" value="Postęp prac na budowie">
                             <label class="form-check-label" for="q45_2">Postęp prac na budowie</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_3" value="Informacje o nowych inwestycjach">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_3" value="Informacje o nowych inwestycjach">
                             <label class="form-check-label" for="q45_3">Informacje o nowych inwestycjach</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_4" value="Informacje o firmie i zespole">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_4" value="Informacje o firmie i zespole">
                             <label class="form-check-label" for="q45_4">Informacje o firmie i zespole</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_5" value="Materiały techniczne">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_5" value="Materiały techniczne">
                             <label class="form-check-label" for="q45_5">Materiały techniczne</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_6" value="Kulisy realizacji">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_6" value="Kulisy realizacji">
                             <label class="form-check-label" for="q45_6">Kulisy realizacji</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_7" value="Filmy/reels">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_7" value="Filmy/reels">
                             <label class="form-check-label" for="q45_7">Filmy/reels</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_8" value="Opinie i rekomendacje inwestorów">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_8" value="Opinie i rekomendacje inwestorów">
                             <label class="form-check-label" for="q45_8">Opinie i rekomendacje inwestorów</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_9" value="Informacje branżowe">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_9" value="Informacje branżowe">
                             <label class="form-check-label" for="q45_9">Informacje branżowe</label>
                         </div>
                         <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="q45" id="q45_10" value="Inne">
+                            <input class="form-check-input" type="checkbox" name="q45" id="q45_10" value="Inne">
                             <label class="form-check-label" for="q45_10">Inne (wpisz poniżej):</label>
                         </div>
                         <input type="text" name="q45_other" class="form-control mt-2" placeholder="Wpisz inne...">
@@ -1102,7 +1106,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">46. Jakiego rodzaju treści powinno być, Państwa zdaniem, więcej na profilach MBT?</label>
-                        <textarea name="q46" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q46" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q46_title" value="46. Jakiego rodzaju treści powinno być, Państwa zdaniem, więcej na profilach MBT?">
                     </div>
 
@@ -1191,12 +1195,12 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">50. Jakie pierwsze wrażenie powinien wywoływać profil MBT u osoby, która pierwszy raz na niego trafia?</label>
-                        <textarea name="q50" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q50" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q50_title" value="50. Jakie pierwsze wrażenie powinien wywoływać profil MBT u osoby, która pierwszy raz na niego trafia?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
-                        <label class="fw-bold mb-3 d-block text-dark">51. Czy uważa Pan/Pani, że obecność MBT w social mediach jest dziś ważnym elementem budowania wiarygodności firmy wobec inwestorów i partnerów biznesowych?</label>
+                        <label class="fw-bold mb-3 d-block text-dark">51. Czy uważają Państwo, że obecność MBT w social mediach jest dziś ważnym elementem budowania wiarygodności firmy wobec inwestorów i partnerów biznesowych?</label>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="q51" id="q51_0" value="Zdecydowanie tak">
                             <label class="form-check-label" for="q51_0">Zdecydowanie tak</label>
@@ -1217,12 +1221,12 @@
                             <input class="form-check-input" type="radio" name="q51" id="q51_4" value="Zdecydowanie nie">
                             <label class="form-check-label" for="q51_4">Zdecydowanie nie</label>
                         </div>
-                        <input type="hidden" name="q51_title" value="51. Czy uważa Pan/Pani, że obecność MBT w social mediach jest dziś ważnym elementem budowania wiarygodności firmy wobec inwestorów i partnerów biznesowych?">
+                        <input type="hidden" name="q51_title" value="51. Czy uważają Państwo, że obecność MBT w social mediach jest dziś ważnym elementem budowania wiarygodności firmy wobec inwestorów i partnerów biznesowych?">
                     </div>
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">52. Gdyby mieli Państwo jednym zdaniem opisać, jak obecnie postrzegają Państwo MBT na podstawie jego obecności w internecie i social mediach, jak brzmiałoby to zdanie?</label>
-                        <textarea name="q52" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q52" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q52_title" value="52. Gdyby mieli Państwo jednym zdaniem opisać, jak obecnie postrzegają Państwo MBT na podstawie jego obecności w internecie i social mediach, jak brzmiałoby to zdanie?">
                     </div>
 
@@ -1230,7 +1234,7 @@
 
                     <div class="form-group mb-4 pb-3 border-bottom-light">
                         <label class="fw-bold mb-3 d-block text-dark">53. Wyobraźmy sobie, że za 2–3 lata MBT ma być jedną z najbardziej rozpoznawalnych firm wykonawczych w swoim segmencie. Co Państwa zdaniem powinno zmienić się w naszym wizerunku, komunikacji i sposobie prezentowania firmy, aby osiągnąć ten cel?</label>
-                        <textarea name="q53" class="form-control" rows="3" placeholder="Twoja odpowiedź..."></textarea>
+                        <textarea name="q53" class="form-control" rows="3" placeholder="Państwa odpowiedź…"></textarea>
                         <input type="hidden" name="q53_title" value="53. Wyobraźmy sobie, że za 2–3 lata MBT ma być jedną z najbardziej rozpoznawalnych firm wykonawczych w swoim segmencie. Co Państwa zdaniem powinno zmienić się w naszym wizerunku, komunikacji i sposobie prezentowania firmy, aby osiągnąć ten cel?">
                     </div>
 

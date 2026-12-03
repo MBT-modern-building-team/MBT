@@ -8,7 +8,7 @@ import types
 
 from django.contrib import admin
 from django.db import models as dj_models
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 from MBTApp import models
 from MBTApp import forms as mbt_forms
@@ -29,6 +29,7 @@ ADMIN_GROUPS = (
     ('Zespół i handlowcy', ('Worker', 'SalesRepresentative')),
     ('Dane firmy i zdjęcia', ('SiteConfig', 'SitePhotos')),
     ('Oznakowanie budowy', ('BannerTemplate', 'BannerDownload', 'UserProfile')),
+    ('Ankiety', ('SurveyResponse',)),
 )
 
 _original_get_app_list = admin.site.get_app_list
@@ -373,6 +374,65 @@ class BannerDownloadAdmin(MBTModelAdmin):
     list_per_page = 50
 
     def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+@admin.register(models.SurveyResponse)
+class SurveyResponseAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'company_name', 'person_name', 'liczba_odpowiedzi', 'email_sent')
+    list_filter = ('email_sent', 'created_at')
+    search_fields = ('company_name', 'person_name')
+    date_hierarchy = 'created_at'
+    list_per_page = 50
+    actions = ['export_csv']
+    fields = ('created_at', 'company_name', 'person_name', 'email_sent',
+              'odpowiedzi', 'ip_address', 'user_agent')
+    readonly_fields = fields
+
+    @admin.display(description='Udzielone odpowiedzi')
+    def liczba_odpowiedzi(self, obj):
+        answered = sum(1 for a in (obj.answers or []) if a.get('answer') != 'Brak odpowiedzi')
+        return f'{answered} / {len(obj.answers or [])}'
+
+    @admin.display(description='Odpowiedzi')
+    def odpowiedzi(self, obj):
+        rows = format_html_join(
+            '',
+            '<tr><td style="padding:6px 12px 6px 0;vertical-align:top;font-weight:600;max-width:520px">{}</td>'
+            '<td style="padding:6px 0;vertical-align:top;white-space:pre-wrap">{}</td></tr>',
+            ((a.get('question', ''), a.get('answer', '')) for a in (obj.answers or [])),
+        )
+        return format_html('<table style="border-collapse:collapse">{}</table>', rows)
+
+    @admin.action(description='Eksportuj zaznaczone do CSV')
+    def export_csv(self, request, queryset):
+        import csv
+        from django.http import HttpResponse
+
+        queryset = list(queryset.order_by('created_at'))
+        questions = []
+        for r in queryset:
+            for a in r.answers or []:
+                if a.get('question') not in questions:
+                    questions.append(a.get('question'))
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="ankieta-wizerunkowa.csv"'
+        response.write('\ufeff')  # BOM — poprawne polskie znaki w Excelu
+        writer = csv.writer(response, delimiter=';')
+        writer.writerow(['Data', 'Firma', 'Imię i nazwisko'] + questions)
+        for r in queryset:
+            by_q = {a.get('question'): a.get('answer', '') for a in r.answers or []}
+            writer.writerow([f'{r.created_at:%Y-%m-%d %H:%M}', r.company_name, r.person_name]
+                            + [by_q.get(q, '') for q in questions])
+        return response
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
     def has_delete_permission(self, request, obj=None):

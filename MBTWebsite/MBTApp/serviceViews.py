@@ -1,7 +1,7 @@
 import logging
 
 logger = logging.getLogger(__name__)
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.utils.translation import gettext_lazy as _
 from MBTApp import mbt_orm
 
@@ -221,53 +221,87 @@ Uwagi dodatkowe:
 
 def ankieta_wizerunek(request):
     lang = request.LANGUAGE_CODE
-    
+
     if request.method == 'POST':
-        company_name = request.POST.get('company_name', 'Nie podano')
-        person_name = request.POST.get('person_name', 'Nie podano')
-        
-        message_body = f"Wypełniono nową Ankietę Wizerunkową MBT:\n\n"
+        # Honeypot: pole niewidoczne dla ludzi; boty je wypełniają.
+        if request.POST.get('website', '').strip():
+            logger.info("Ankieta wizerunkowa: odrzucono zgłoszenie z wypełnionym honeypotem")
+            messages.success(request, _("Dziękujemy! Ankieta została wysłana i pomoże nam w dalszym rozwoju."))
+            return redirect('ankieta_wizerunek')
+
+        company_raw = request.POST.get('company_name', '').strip()[:300]
+        person_raw = request.POST.get('person_name', '').strip()[:300]
+        company_name = company_raw or 'Nie podano'
+        person_name = person_raw or 'Nie podano'
+        answers_data = []
+
+        message_body = "Wypełniono nową Ankietę Wizerunkową MBT:\n\n"
         message_body += f"Firma: {company_name}\n"
         message_body += f"Osoba: {person_name}\n\n"
-        message_body += "="*40 + "\n\n"
-        
-        # Sort questions by q_idx
-        q_keys = sorted([k for k in request.POST.keys() if k.startswith('q') and k.endswith('_title')], key=lambda x: int(x[1:].split('_')[0]))
-        
+        message_body += "=" * 40 + "\n\n"
+
+        # Pytania w kolejności numerów (q1_title, q2_title, ...)
+        q_keys = sorted(
+            [k for k in request.POST.keys() if k.startswith('q') and k.endswith('_title') and k[1:].split('_')[0].isdigit()],
+            key=lambda x: int(x[1:].split('_')[0]),
+        )
+
         for title_key in q_keys:
-            q_idx = title_key.split('_')[0] # e.g. "q1"
+            q_idx = title_key.split('_')[0]  # np. "q1"
             q_title = request.POST.get(title_key, '')
-            
-            answers = request.POST.getlist(q_idx)
+
+            answers = [a.strip() for a in request.POST.getlist(q_idx) if a.strip()]
             other = request.POST.get(f"{q_idx}_other", '').strip()
-            
+
             if 'Inne' in answers and other:
                 answers.remove('Inne')
                 answers.append(f'Inne: {other}')
-                
-            if not answers:
-                ans_str = "Brak odpowiedzi"
-            else:
-                ans_str = ", ".join(answers)
-                
+
+            ans_str = ", ".join(answers) if answers else "Brak odpowiedzi"
             message_body += f"{q_title}\nOdp: {ans_str}\n\n"
-            
+            answers_data.append({'question': q_title, 'answer': ans_str})
+
+        # Najpierw zapis w bazie — odpowiedzi nie przepadną, nawet gdy mail nie wyjdzie.
+        response_obj = None
+        try:
+            from MBTApp.models import SurveyResponse
+            forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+            ip = (forwarded.split(',')[0].strip() if forwarded else request.META.get('REMOTE_ADDR')) or None
+            response_obj = SurveyResponse.objects.create(
+                company_name=company_raw,
+                person_name=person_raw,
+                answers=answers_data,
+                ip_address=ip,
+                user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+            )
+        except Exception:
+            logger.exception("Ankieta wizerunkowa: błąd zapisu w bazie")
+
         subject = f"Nowa Ankieta Wizerunkowa MBT - {company_name}"
         recipient = 'm.dziubek@mbt.pl'
-        
+
         try:
-            from django.core.mail import send_mail
-            from django.conf import settings
             send_mail(
                 subject,
                 message_body,
-                settings.DEFAULT_FROM_EMAIL if hasattr(settings, 'DEFAULT_FROM_EMAIL') else 'no-reply@mbt.pl',
+                getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@mbt.pl'),
                 [recipient],
                 fail_silently=False,
             )
-            messages.success(request, _("Dziękujemy! Twoja ankieta została wysłana i pomoże nam w dalszym rozwoju."))
-        except Exception as e:
-            messages.error(request, _(f"Wystąpił błąd podczas wysyłania ankiety. (Szczegóły: {e})"))
+            if response_obj is not None:
+                response_obj.email_sent = True
+                response_obj.save(update_fields=['email_sent'])
+            messages.success(request, _("Dziękujemy! Ankieta została wysłana i pomoże nam w dalszym rozwoju."))
+        except Exception:
+            logger.exception("Ankieta wizerunkowa: błąd wysyłki maila")
+            if response_obj is not None:
+                # Odpowiedzi są w bazie (CMS) — dla wypełniającego to sukces.
+                messages.success(request, _("Dziękujemy! Ankieta została wysłana i pomoże nam w dalszym rozwoju."))
+            else:
+                messages.error(request, _("Wystąpił błąd podczas wysyłania ankiety. Prosimy spróbować ponownie za chwilę lub skontaktować się z nami bezpośrednio."))
+
+        # Post/Redirect/Get – odświeżenie strony nie wyśle ankiety ponownie.
+        return redirect('ankieta_wizerunek')
 
     data = {
         'title': _('Ankieta Wizerunkowa'),
