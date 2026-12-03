@@ -450,6 +450,18 @@ body {
 .footer-wrapper a:hover {
   color: var(--accent-3, #D6E3FF);
 }
+/* Stopka: pełna nazwa firmy w jednej linii (bez łamania „Sp. z / o.o.”) */
+.footer-wrapper .widget-contact .contact-text {
+  max-width: none;
+}
+.footer-wrapper .footer-company-name {
+  white-space: nowrap;
+}
+@media (max-width: 375px) {
+  .footer-wrapper .footer-company-name {
+    white-space: normal;
+  }
+}
 
 /* ---------- Counters: MBT blue numbers ---------- */
 .counter-card_number {
