@@ -1,0 +1,16 @@
+<header class="pi-topbar">
+  <div class="pi-wrap pi-topbar__in">
+    <a href="{% url 'inwestycje_home' %}" class="pi-topbar__logo"><img src="/static/img/mbt/logo-with-name-white.svg" alt="MBT Modern Building Team" width="150" height="38"></a>
+    <span class="pi-topbar__label">Panel inwestycji</span>
+    <div class="pi-topbar__right">
+      {% if request.user.is_staff %}
+        <a class="pi-chip" href="{% url 'inwestycje_home' %}"><i class="ri-apps-2-line"></i><span>Wszystkie inwestycje</span></a>
+        <a class="pi-chip" href="/admin/MBTApp/investment/"><i class="ri-settings-3-line"></i><span>CMS</span></a>
+      {% endif %}
+      <span class="pi-topbar__user"><span class="pi-avatar" aria-hidden="true">{{ request.user.get_full_name|default:request.user.username|slice:":2"|upper }}</span><span>{{ request.user.get_full_name|default:request.user.username }}</span></span>
+      <form method="post" action="{% url 'inwestycje_logout' %}">{% csrf_token %}
+        <button class="pi-chip pi-chip--ghost" type="submit" title="Wyloguj"><i class="ri-logout-box-r-line"></i><span>Wyloguj</span></button>
+      </form>
+    </div>
+  </div>
+</header>

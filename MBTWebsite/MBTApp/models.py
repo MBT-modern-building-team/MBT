@@ -533,3 +533,218 @@ class SurveyResponse(models.Model):
     def __str__(self):
         who = self.company_name or self.person_name or 'anonimowo'
         return f'{who} — {self.created_at:%Y-%m-%d %H:%M}'
+
+
+# ============================================================
+# PANEL INWESTYCJI (/panel-inwestycji/) — strefa inwestora
+# ============================================================
+# Inwestor loguje się zwykłym kontem Django (bez is_staff) i widzi tylko
+# inwestycje, do których ma dostęp (Investment.users). Konta z is_staff
+# widzą wszystkie inwestycje. Treści edytuje się w CMS (/admin/).
+#
+# Pola plików (dokumenty, model AR) przyjmują:
+#   * pełny URL (https://…) — plik na R2, panel przekierowuje po sprawdzeniu dostępu,
+#   * ścieżkę względną do katalogu MBTWebsite/private/ — plik w repozytorium,
+#     panel wysyła go sam (limit odpowiedzi Vercel: 4,5 MB).
+
+class Investment(models.Model):
+    STATUS_CHOICES = [
+        ('przygotowanie', 'Przygotowanie inwestycji'),
+        ('projekt', 'Projektowanie'),
+        ('budowa', 'Budowa w toku'),
+        ('odbiory', 'Odbiory'),
+        ('zakonczona', 'Zakończona'),
+    ]
+
+    name = models.CharField('Nazwa inwestycji', max_length=200)
+    slug = models.SlugField('Adres w panelu', max_length=120, unique=True,
+                            help_text='Np. pro-bikes → /panel-inwestycji/pro-bikes/')
+    investor_name = models.CharField('Inwestor', max_length=200, blank=True)
+    investor_logo = models.CharField('Logo inwestora (URL)', max_length=500, blank=True,
+                                     help_text='Najlepiej jasne logo na przezroczystym tle (nagłówek jest granatowy).')
+    subtitle = models.CharField('Podtytuł', max_length=250, blank=True,
+                                help_text='Np. Budynek biurowo-magazynowy')
+    location = models.CharField('Lokalizacja', max_length=250, blank=True)
+    map_query = models.CharField('Mapa — zapytanie Google Maps', max_length=250, blank=True,
+                                 help_text='Np. Kokotów, gmina Wieliczka. Puste = bez mapy.')
+    description = models.TextField('Opis inwestycji', blank=True)
+    status = models.CharField('Etap', max_length=20, choices=STATUS_CHOICES, default='projekt')
+    start_date = models.DateField('Planowany start budowy', null=True, blank=True)
+    end_date = models.DateField('Planowane zakończenie', null=True, blank=True)
+    hero_image = models.CharField('Zdjęcie / wizualizacja w nagłówku (URL)', max_length=500, blank=True)
+
+    model_web = models.CharField('Model 3D do przeglądarki (.bin)', max_length=500, blank=True,
+                                 help_text='Plik z export_ar_usdz.py (PRO_BIKES_web_1-200.bin).')
+    model_usdz = models.CharField('Model AR dla iPhone (.usdz)', max_length=500, blank=True)
+    model_scale = models.CharField('Skala makiety AR', max_length=20, blank=True, default='1:200')
+
+    contact_name = models.CharField('Opiekun inwestycji — imię i nazwisko', max_length=120, blank=True)
+    contact_role = models.CharField('Opiekun — stanowisko', max_length=120, blank=True)
+    contact_phone = models.CharField('Opiekun — telefon', max_length=40, blank=True)
+    contact_email = models.EmailField('Opiekun — e-mail', blank=True)
+
+    users = models.ManyToManyField('auth.User', blank=True, related_name='investments',
+                                   verbose_name='Konta inwestora z dostępem',
+                                   help_text='Te konta widzą tylko tę inwestycję. Administratorzy (is_staff) widzą wszystkie.')
+    is_active = models.BooleanField('Widoczna w panelu', default=True)
+    order = models.PositiveIntegerField('Kolejność', default=0)
+    updated_at = models.DateTimeField('Ostatnia zmiana', auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = 'Inwestycja (panel inwestora)'
+        verbose_name_plural = 'Inwestycje (panel inwestora)'
+
+    def __str__(self):
+        return self.name
+
+    def can_view(self, user):
+        if not (user and user.is_authenticated and user.is_active):
+            return False
+        if user.is_staff:
+            return True
+        return self.is_active and self.users.filter(pk=user.pk).exists()
+
+    @property
+    def progress(self):
+        """Postęp całkowity = średnia postępu etapów ważona ich wagą."""
+        stages = list(self.stages.all())
+        total = sum(s.weight for s in stages)
+        if not total:
+            return 0
+        return round(sum(s.weight * s.effective_progress for s in stages) / total)
+
+
+class InvestmentFact(models.Model):
+    investment = models.ForeignKey(Investment, on_delete=models.CASCADE, related_name='facts')
+    group = models.CharField('Grupa', max_length=80, default='Budynek',
+                             help_text='Np. Działka i teren, Budynek, Projekt')
+    label = models.CharField('Parametr', max_length=120)
+    value = models.CharField('Wartość', max_length=250)
+    highlight = models.BooleanField('Pokaż jako kafelek na górze', default=False)
+    short_value = models.CharField('Wartość na kafelku', max_length=40, blank=True,
+                                   help_text='Krótka wersja do kafelka, np. „10” zamiast pełnego opisu. Puste = pełna wartość.')
+    order = models.PositiveIntegerField('Kolejność', default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'Parametr inwestycji'
+        verbose_name_plural = 'Karta inwestycji — parametry'
+
+    def __str__(self):
+        return f'{self.label}: {self.value}'
+
+
+class InvestmentStage(models.Model):
+    STATUS_CHOICES = [
+        ('planowany', 'Planowany'),
+        ('w_toku', 'W toku'),
+        ('zakonczony', 'Zakończony'),
+    ]
+    investment = models.ForeignKey(Investment, on_delete=models.CASCADE, related_name='stages')
+    name = models.CharField('Etap', max_length=150)
+    description = models.CharField('Opis', max_length=300, blank=True)
+    status = models.CharField('Status', max_length=20, choices=STATUS_CHOICES, default='planowany')
+    progress = models.PositiveSmallIntegerField('Postęp etapu %', default=0,
+                                                help_text='Używany dla etapu „W toku”. Zakończony = 100%.')
+    weight = models.PositiveSmallIntegerField('Waga w postępie całkowitym', default=1)
+    date_start = models.DateField('Początek', null=True, blank=True)
+    date_end = models.DateField('Koniec', null=True, blank=True)
+    order = models.PositiveIntegerField('Kolejność', default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'Etap'
+        verbose_name_plural = 'Harmonogram — etapy'
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def effective_progress(self):
+        if self.status == 'zakonczony':
+            return 100
+        if self.status == 'planowany':
+            return 0
+        return min(max(self.progress, 0), 100)
+
+
+class InvestmentUpdate(models.Model):
+    investment = models.ForeignKey(Investment, on_delete=models.CASCADE, related_name='updates')
+    date = models.DateField('Data')
+    title = models.CharField('Tytuł', max_length=200)
+    text = models.TextField('Treść', blank=True)
+    photos = models.JSONField('Zdjęcia (lista URL-i)', default=list, blank=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+        verbose_name = 'Aktualność z budowy'
+        verbose_name_plural = 'Postęp budowy — aktualności'
+
+    def __str__(self):
+        return f'{self.date:%d.%m.%Y} — {self.title}'
+
+
+class InvestmentDocument(models.Model):
+    CATEGORY_CHOICES = [
+        ('projekt', 'Projekt i rysunki'),
+        ('umowy', 'Umowy i aneksy'),
+        ('harmonogram', 'Harmonogramy'),
+        ('protokoly', 'Protokoły i odbiory'),
+        ('pozwolenia', 'Pozwolenia i decyzje'),
+        ('inne', 'Inne'),
+    ]
+    investment = models.ForeignKey(Investment, on_delete=models.CASCADE, related_name='documents')
+    title = models.CharField('Nazwa dokumentu', max_length=200)
+    category = models.CharField('Kategoria', max_length=20, choices=CATEGORY_CHOICES, default='projekt')
+    file = models.CharField('Plik', max_length=500,
+                            help_text='Wgraj plik albo wpisz URL / ścieżkę w katalogu private/.')
+    date = models.DateField('Data dokumentu', null=True, blank=True)
+    note = models.CharField('Opis', max_length=250, blank=True)
+    size_bytes = models.PositiveIntegerField('Rozmiar (bajty)', null=True, blank=True)
+    order = models.PositiveIntegerField('Kolejność', default=0)
+
+    class Meta:
+        ordering = ['category', 'order', 'title']
+        verbose_name = 'Dokument'
+        verbose_name_plural = 'Dokumenty'
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def extension(self):
+        import os
+        return os.path.splitext(self.file.split('?')[0])[1].lstrip('.').upper() or 'PLIK'
+
+
+class InvestmentVisual(models.Model):
+    KIND_CHOICES = [
+        ('wizualizacja', 'Wizualizacja'),
+        ('zdjecie', 'Zdjęcie z budowy'),
+        ('dron', 'Ujęcie z drona'),
+    ]
+    investment = models.ForeignKey(Investment, on_delete=models.CASCADE, related_name='visuals')
+    title = models.CharField('Podpis', max_length=200, blank=True)
+    kind = models.CharField('Rodzaj', max_length=20, choices=KIND_CHOICES, default='wizualizacja')
+    image = models.CharField('Obraz (URL)', max_length=500)
+    order = models.PositiveIntegerField('Kolejność', default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'Wizualizacja / zdjęcie'
+        verbose_name_plural = 'Wizualizacje i zdjęcia'
+
+    def __str__(self):
+        return self.title or self.image
+
+
+class InvestorLoginAttempt(models.Model):
+    """Nieudane logowania do panelu inwestycji — blokada po serii prób."""
+    username = models.CharField(max_length=150, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'Nieudane logowanie (panel inwestycji)'
+        verbose_name_plural = 'Nieudane logowania (panel inwestycji)'

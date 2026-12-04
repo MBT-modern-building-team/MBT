@@ -30,6 +30,7 @@ ADMIN_GROUPS = (
     ('Dane firmy i zdjęcia', ('SiteConfig', 'SitePhotos')),
     ('Oznakowanie budowy', ('BannerTemplate', 'BannerDownload', 'UserProfile')),
     ('Ankiety', ('SurveyResponse',)),
+    ('Panel inwestycji', ('Investment', 'InvestorLoginAttempt')),
 )
 
 _original_get_app_list = admin.site.get_app_list
@@ -544,3 +545,47 @@ class SectorAdmin(MBTModelAdmin):
     @admin.display(description='')
     def miniatura(self, obj):
         return _thumb(obj.image)
+
+
+# ============================================================
+# Panel inwestycji (/panel-inwestycji/)
+# ============================================================
+class InvestmentFactInline(admin.TabularInline):
+    model = models.InvestmentFact
+    extra = 0
+
+
+class InvestmentStageInline(admin.TabularInline):
+    model = models.InvestmentStage
+    extra = 0
+
+
+class InvestmentUpdateInline(admin.StackedInline):
+    model = models.InvestmentUpdate
+    extra = 0
+
+
+class InvestmentDocumentInline(admin.TabularInline):
+    model = models.InvestmentDocument
+    extra = 0
+
+
+class InvestmentVisualInline(admin.TabularInline):
+    model = models.InvestmentVisual
+    extra = 0
+
+
+@admin.register(models.Investment)
+class InvestmentAdmin(admin.ModelAdmin):
+    list_display = ('name', 'investor_name', 'status', 'is_active', 'panel_link')
+    prepopulated_fields = {'slug': ('name',)}
+    filter_horizontal = ('users',)
+    inlines = [InvestmentFactInline, InvestmentStageInline, InvestmentUpdateInline,
+               InvestmentDocumentInline, InvestmentVisualInline]
+
+    @admin.display(description='Panel')
+    def panel_link(self, obj):
+        return format_html('<a href="/panel-inwestycji/{}/" target="_blank">Otwórz</a>', obj.slug)
+
+
+admin.site.register(models.InvestorLoginAttempt)

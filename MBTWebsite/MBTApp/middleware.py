@@ -227,7 +227,7 @@ class PublicPageCacheMiddleware:
 
     EXCLUDED_PREFIXES = (
         '/admin', '/admin-budowa', '/api/', '/i18n/', '/kiosk', '/media/',
-        '/szukaj', '/ankieta-wizerunek', '/uroczys',
+        '/szukaj', '/ankieta-wizerunek', '/uroczys', '/panel-inwestycji',
     )
 
     def __init__(self, get_response):

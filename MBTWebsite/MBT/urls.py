@@ -13,10 +13,10 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.views.generic import RedirectView
 import os
-from MBTApp import homeViews, kioskViews, admin_views
+from MBTApp import homeViews, kioskViews, admin_views, inwestycjeViews
 
 def robots_txt_view(request):
-    content = "User-agent: *\nAllow: /\nSitemap: https://mbt.pl/sitemap.xml\nDisallow: /admin/\nDisallow: /admin-budowa/\n"
+    content = "User-agent: *\nAllow: /\nSitemap: https://mbt.pl/sitemap.xml\nDisallow: /admin/\nDisallow: /admin-budowa/\nDisallow: /panel-inwestycji/\n"
     return HttpResponse(content, content_type="text/plain; charset=utf-8")
 
 from django.contrib.sitemaps.views import sitemap
@@ -92,6 +92,16 @@ urlpatterns = [
     path('kiosk', RedirectView.as_view(url='/kiosk/', permanent=False)),
     path('api/znajdz-opiekuna/', homeViews.lookup_sales_rep, name='lookup_sales_rep_direct'),
     path('i18n/setlang/', include('MBTApp.i18n_urls')),
+    # Panel inwestycji — strefa inwestora (tylko PL, poza prefiksem językowym)
+    path('panel-inwestycji/', inwestycjeViews.home, name='inwestycje_home'),
+    path('panel-inwestycji/manifest.webmanifest', inwestycjeViews.manifest, name='inwestycje_manifest'),
+    path('panel-inwestycji/sw.js', inwestycjeViews.service_worker, name='inwestycje_sw'),
+    path('panel-inwestycji/wyloguj/', inwestycjeViews.logout_view, name='inwestycje_logout'),
+    path('panel-inwestycji/<slug:slug>/', inwestycjeViews.detail, name='inwestycje_detail'),
+    path('panel-inwestycji/<slug:slug>/dokument/<int:doc_id>/', inwestycjeViews.document, name='inwestycje_document'),
+    path('panel-inwestycji/<slug:slug>/model.usdz', inwestycjeViews.model_usdz, name='inwestycje_model_usdz'),
+    path('panel-inwestycji/<slug:slug>/model.bin', inwestycjeViews.model_web, name='inwestycje_model_web'),
+    path('panel-inwestycji', RedirectView.as_view(url='/panel-inwestycji/', permanent=False)),
 ]
 
 # Strony publiczne — z prefiksem językowym (/en/, /cs/, /sk/, /de/, /hu/; / = pl)

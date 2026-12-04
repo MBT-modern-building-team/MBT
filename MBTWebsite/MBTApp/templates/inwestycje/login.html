@@ -1,0 +1,54 @@
+{% extends "inwestycje/base.html" %}
+{% block title %}Logowanie{% endblock %}
+{% block body_class %}pi-login-page{% endblock %}
+{% block body %}
+<main class="pi-login">
+  <section class="pi-login__brand" aria-hidden="false">
+    <div class="pi-slants" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <a href="/" class="pi-login__logo"><img src="/static/img/mbt/logo-with-name-white.svg" alt="MBT Modern Building Team" width="190" height="48"></a>
+    <div class="pi-login__claim">
+      <span class="pi-eyebrow">Strefa inwestora</span>
+      <h1>Panel inwestycji</h1>
+      <p>Model 3D i&nbsp;AR, postęp budowy, karta inwestycji i&nbsp;dokumenty — w&nbsp;jednym miejscu, zawsze aktualne.</p>
+    </div>
+    <p class="pi-login__slogan">Budujemy bez komplikacji</p>
+  </section>
+
+  <section class="pi-login__form-wrap">
+    <form method="post" class="pi-login__form" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <h2>Zaloguj się</h2>
+      <p class="pi-muted">Dane logowania otrzymałeś od opiekuna inwestycji w&nbsp;MBT.</p>
+      {% if error %}<div class="pi-alert" role="alert"><i class="ri-error-warning-line"></i> {{ error }}</div>{% endif %}
+      <label class="pi-field">
+        <span>Login</span>
+        <input type="text" name="username" value="{{ username|default:'' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </label>
+      <label class="pi-field">
+        <span>Hasło</span>
+        <span class="pi-field__pw">
+          <input type="password" name="password" autocomplete="current-password" required>
+          <button type="button" class="pi-pw-toggle" aria-label="Pokaż hasło"><i class="ri-eye-line"></i></button>
+        </span>
+      </label>
+      <button type="submit" class="pi-btn pi-btn--cta pi-btn--block">Zaloguj się <i class="ri-arrow-right-line"></i></button>
+      <p class="pi-login__help">Problem z&nbsp;logowaniem? <a href="mailto:hi@mbt.pl">hi@mbt.pl</a> · <a href="tel:+48881444333">+48 881 444 333</a></p>
+      <div class="pi-install-slot"></div>
+    </form>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.pi-pw-toggle').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var i = b.parentNode.querySelector('input');
+    var show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.innerHTML = show ? '<i class="ri-eye-off-line"></i>' : '<i class="ri-eye-line"></i>';
+    b.setAttribute('aria-label', show ? 'Ukryj hasło' : 'Pokaż hasło');
+  });
+});
+</script>
+{% endblock %}

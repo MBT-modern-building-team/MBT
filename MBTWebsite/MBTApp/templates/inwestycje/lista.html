@@ -1,0 +1,32 @@
+{% extends "inwestycje/base.html" %}
+{% block title %}Inwestycje{% endblock %}
+{% block body %}
+{% include "inwestycje/_topbar.html" %}
+<main class="pi-wrap pi-list">
+  <div class="pi-list__head">
+    <span class="pi-eyebrow pi-eyebrow--dark">{% if request.user.is_staff %}Administrator{% else %}Twoje inwestycje{% endif %}</span>
+    <h1>Inwestycje</h1>
+    {% if request.user.is_staff %}<p class="pi-muted">Widzisz wszystkie inwestycje. Treści edytujesz w&nbsp;<a href="/admin/MBTApp/investment/">CMS</a>.</p>{% endif %}
+  </div>
+  {% if investments %}
+  <div class="pi-cards">
+    {% for inv in investments %}
+    <a class="pi-card" href="{% url 'inwestycje_detail' inv.slug %}">
+      <div class="pi-card__top">
+        {% if inv.investor_logo %}<img src="{{ inv.investor_logo }}" alt="{{ inv.investor_name }}" class="pi-card__logo">{% else %}<strong class="pi-card__name">{{ inv.investor_name|default:inv.name }}</strong>{% endif %}
+        {% if not inv.is_active %}<span class="pi-badge pi-badge--muted">ukryta</span>{% endif %}
+      </div>
+      <div class="pi-card__body">
+        <h2>{{ inv.name }}</h2>
+        <p class="pi-muted"><i class="ri-map-pin-2-line"></i> {{ inv.location|default:"—" }}</p>
+        <div class="pi-bar"><span style="width: {{ inv.progress }}%"></span></div>
+        <div class="pi-card__meta"><span class="pi-badge">{{ inv.get_status_display }}</span><strong>{{ inv.progress }}%</strong></div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="pi-empty"><i class="ri-building-line"></i><h3>Brak przypisanych inwestycji</h3><p>Skontaktuj się z&nbsp;opiekunem w&nbsp;MBT: <a href="mailto:hi@mbt.pl">hi@mbt.pl</a>.</p></div>
+  {% endif %}
+</main>
+{% endblock %}

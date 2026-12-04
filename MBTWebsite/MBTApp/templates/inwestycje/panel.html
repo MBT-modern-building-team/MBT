@@ -1,0 +1,269 @@
+{% extends "inwestycje/base.html" %}
+{% block title %}{{ inv.name }}{% endblock %}
+{% block body %}
+{% include "inwestycje/_topbar.html" %}
+
+<!-- ===================== NAGŁÓWEK ===================== -->
+<section class="pi-hero" id="przeglad">
+  <div class="pi-slants" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  {% if inv.hero_image %}<div class="pi-hero__bg" style="background-image:url('{{ inv.hero_image }}')"></div>{% endif %}
+  <div class="pi-wrap pi-hero__in">
+    <div class="pi-hero__main">
+      <p class="pi-hello"><span data-greeting>Dzień dobry</span>{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}<small>Oto stan Twojej inwestycji</small></p>
+      <div class="pi-hero__brands">
+        {% if inv.investor_logo %}<img src="{{ inv.investor_logo }}" alt="{{ inv.investor_name }}" class="pi-hero__logo">{% endif %}
+        <span class="pi-hero__x" aria-hidden="true"></span>
+        <img src="/static/img/mbt/logo-with-name-white.svg" alt="MBT Modern Building Team" class="pi-hero__mbt">
+      </div>
+      <span class="pi-eyebrow">{{ inv.subtitle|default:"Inwestycja" }}</span>
+      <h1>{{ inv.name }}</h1>
+      <p class="pi-hero__loc"><i class="ri-map-pin-2-line"></i> {{ inv.location }}</p>
+      <div class="pi-hero__badges">
+        <span class="pi-badge pi-badge--cta"><i class="ri-hammer-line"></i> {{ inv.get_status_display }}</span>
+        {% if current_stage %}<span class="pi-badge pi-badge--glass pi-badge--now"><i class="ri-flag-2-line"></i> Teraz: {{ current_stage.name }}</span>{% endif %}
+        {% if is_admin %}<a class="pi-badge pi-badge--glass" href="/admin/MBTApp/investment/{{ inv.pk }}/change/"><i class="ri-edit-line"></i> Edytuj w CMS</a>{% endif %}
+      </div>
+      {% if inv.description %}<p class="pi-hero__desc">{{ inv.description|linebreaksbr }}</p>{% endif %}
+    </div>
+    <div class="pi-hero__progress">
+      <div class="pi-gauge" role="img" aria-label="Postęp inwestycji {{ progress }}%">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          {% for t in gauge %}<line x1="100" y1="12" x2="100" y2="{% if forloop.counter0|divisibleby:6 %}30{% else %}26{% endif %}" transform="rotate({{ t.a }} 100 100)" class="{% if t.on %}is-on{% endif %}" style="--i: {{ forloop.counter0 }}"/>{% endfor %}
+        </svg>
+        <div class="pi-gauge__txt"><strong>{{ progress }}<small>%</small></strong><span>postęp inwestycji</span></div>
+        <p class="pi-gauge__foot"><b>{{ stages_done }}</b> z {{ stages|length }} etapów</p>
+      </div>
+      <div class="pi-hero__now">
+        <span>Postęp inwestycji</span>
+        <strong>{{ progress }}%</strong>
+        {% if current_stage %}<p><i class="ri-flag-2-line"></i> Teraz: <b>{{ current_stage.name }}</b></p>{% endif %}
+        <p><i class="ri-checkbox-circle-line"></i> {{ stages_done }} z {{ stages|length }} etapów zakończonych</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- szybkie akcje -->
+  <div class="pi-wrap">
+    <nav class="pi-quick" aria-label="Szybkie akcje">
+      <a href="#model"><span><i class="ri-box-3-line"></i></span>Model 3D</a>
+      {% if inv.model_usdz %}<a href="{% url 'inwestycje_model_usdz' inv.slug %}" rel="ar" class="pi-quick__ar" hidden><span><img src="/static/inwestycje/ar-badge.svg" alt="" width="22" height="22"></span>Zobacz w&nbsp;AR</a>{% endif %}
+      <a href="#postep" class="pi-quick__alt"><span><i class="ri-line-chart-line"></i></span>Harmonogram</a>
+      <a href="#dokumenty"><span><i class="ri-folder-3-line"></i></span>Dokumenty</a>
+      <a href="tel:{{ inv.contact_phone|default:'+48881444333'|cut:' ' }}"><span><i class="ri-phone-line"></i></span>Zadzwoń</a>
+    </nav>
+  </div>
+</section>
+
+{% if highlights %}
+<div class="pi-wrap">
+  <ul class="pi-stats">
+    {% for f in highlights %}<li><span class="pi-stats__ic"><i class="{{ f.icon }}"></i></span><strong>{{ f.short_value|default:f.value }}</strong><em>{{ f.label }}</em></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<!-- ===================== NAWIGACJA SEKCJI (komputer: u góry, telefon: pasek na dole) ===================== -->
+<nav class="pi-tabs" aria-label="Sekcje panelu">
+  <div class="pi-wrap pi-tabs__in">
+    <a href="#przeglad" class="pi-tabs__m"><i class="ri-home-5-line"></i><span>Start</span></a>
+    <a href="#model"><i class="ri-box-3-line"></i><span><b class="pi-tabs__d">Model 3D i AR</b><b class="pi-tabs__s">Model</b></span></a>
+    <a href="#postep"><i class="ri-line-chart-line"></i><span><b class="pi-tabs__d">Postęp budowy</b><b class="pi-tabs__s">Postęp</b></span></a>
+    <a href="#karta" class="pi-tabs__dk"><i class="ri-file-list-3-line"></i><span>Karta inwestycji</span></a>
+    <a href="#dokumenty"><i class="ri-folder-3-line"></i><span><b class="pi-tabs__d">Dokumenty</b><b class="pi-tabs__s">Pliki</b></span>{% if doc_count %}<em>{{ doc_count }}</em>{% endif %}</a>
+    <a href="#wizualizacje" class="pi-tabs__dk"><i class="ri-image-2-line"></i><span>Wizualizacje</span></a>
+    <a href="#kontakt"><i class="ri-customer-service-2-line"></i><span>Kontakt</span></a>
+  </div>
+</nav>
+
+<main class="pi-wrap pi-main">
+  <div class="pi-install-slot"></div>
+
+  <!-- ===================== MODEL 3D + AR ===================== -->
+  <section class="pi-section" id="model">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Model 3D</span><h2>Makieta budynku</h2></div>
+      <p class="pi-muted">Obracaj palcem lub myszką, przybliżaj gestem albo kółkiem. Na iPhonie i&nbsp;iPadzie postawisz makietę na biurku w&nbsp;AR.</p>
+    </header>
+    {% if inv.model_web or inv.model_usdz %}
+    <div class="pi-viewer" data-model="{% if inv.model_web %}{% url 'inwestycje_model_web' inv.slug %}{% endif %}">
+      <canvas class="pi-viewer__canvas" aria-label="Interaktywny model 3D budynku"></canvas>
+      <div class="pi-viewer__loading"><span class="pi-spinner"></span><span data-progress>Wczytuję model…</span></div>
+      <div class="pi-viewer__fallback" hidden><i class="ri-error-warning-line"></i><p>Ta przeglądarka nie wyświetli modelu 3D. Na iPhonie użyj przycisku „Zobacz w&nbsp;AR”.</p></div>
+      <div class="pi-viewer__views pi-seg" role="group" aria-label="Widoki">
+        <button type="button" data-view="sw" class="is-active">Front SW</button>
+        <button type="button" data-view="ne">Doki NE</button>
+        <button type="button" data-view="nw">Wnętrze hali</button>
+        <button type="button" data-view="top">Z góry</button>
+      </div>
+      <div class="pi-viewer__tools">
+        <button type="button" data-action="rotate" title="Automatyczny obrót" aria-pressed="true"><i class="ri-loop-right-line"></i></button>
+        <button type="button" data-action="full" title="Pełny ekran"><i class="ri-fullscreen-line"></i></button>
+      </div>
+      {% if inv.model_usdz %}
+      <a class="pi-ar-btn" rel="ar" href="{% url 'inwestycje_model_usdz' inv.slug %}" hidden>
+        <img src="/static/inwestycje/ar-badge.svg" alt="" width="20" height="20">
+        Zobacz w&nbsp;AR
+      </a>
+      {% endif %}
+    </div>
+    <div class="pi-model-info">
+      <div><i class="ri-ruler-2-line"></i><span>Skala makiety AR <strong>{{ inv.model_scale|default:"—" }}</strong></span></div>
+      <div><i class="ri-smartphone-line"></i><span class="pi-ar-hint">Otwórz panel na <strong>iPhonie lub iPadzie</strong> i&nbsp;dotknij „Zobacz w&nbsp;AR”.</span></div>
+      <div><i class="ri-information-line"></i><span>Model bryłowy wg projektu PAB/PZT. Regały i&nbsp;oświetlenie hali są poglądowe.</span></div>
+    </div>
+    {% else %}
+    <div class="pi-empty"><i class="ri-box-3-line"></i><h3>Model 3D w przygotowaniu</h3><p>Pojawi się tutaj, gdy zespół MBT go opublikuje.</p></div>
+    {% endif %}
+  </section>
+
+  <!-- ===================== POSTĘP ===================== -->
+  <section class="pi-section" id="postep">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Harmonogram</span><h2>Postęp budowy</h2></div>
+      <div class="pi-progress-line">
+        <div class="pi-bar pi-bar--lg"><span style="width: {{ progress }}%"></span></div>
+        <strong>{{ progress }}%</strong>
+      </div>
+    </header>
+    <div class="pi-grid-2">
+      <ol class="pi-timeline">
+        {% for s in stages %}
+        <li class="pi-step pi-step--{{ s.status }}">
+          <span class="pi-step__dot">{% if s.status == 'zakonczony' %}<i class="ri-check-line"></i>{% elif s.status == 'w_toku' %}<i class="ri-loader-4-line"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+          <div class="pi-step__body">
+            <div class="pi-step__top"><h3>{{ s.name }}</h3><span class="pi-step__status">{{ s.get_status_display }}{% if s.status == 'w_toku' %} · {{ s.progress }}%{% endif %}</span></div>
+            {% if s.description %}<p>{{ s.description }}</p>{% endif %}
+            {% if s.date_start or s.date_end %}<p class="pi-step__dates"><i class="ri-calendar-line"></i> {% if s.date_start %}{{ s.date_start|date:"d.m.Y" }}{% endif %}{% if s.date_start and s.date_end %} – {% endif %}{% if s.date_end %}{{ s.date_end|date:"d.m.Y" }}{% endif %}</p>{% endif %}
+            {% if s.status == 'w_toku' %}<div class="pi-bar"><span style="width: {{ s.progress }}%"></span></div>{% endif %}
+          </div>
+        </li>
+        {% empty %}
+        <li class="pi-muted">Harmonogram zostanie uzupełniony przez opiekuna inwestycji.</li>
+        {% endfor %}
+      </ol>
+      <div class="pi-updates">
+        <h3 class="pi-subhead"><i class="ri-notification-3-line"></i> Aktualności z budowy</h3>
+        {% for u in updates %}
+        <article class="pi-update">
+          <time datetime="{{ u.date|date:'Y-m-d' }}">{{ u.date|date:"d.m.Y" }}</time>
+          <h4>{{ u.title }}</h4>
+          {% if u.text %}<p>{{ u.text|linebreaksbr }}</p>{% endif %}
+          {% if u.photos %}<div class="pi-update__photos">{% for p in u.photos %}<a href="{{ p }}" data-lightbox="u{{ u.pk }}"><img src="{{ p }}" alt="" loading="lazy"></a>{% endfor %}</div>{% endif %}
+        </article>
+        {% empty %}
+        <p class="pi-muted">Pierwsze aktualności pojawią się tutaj wraz z&nbsp;rozpoczęciem prac.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== KARTA ===================== -->
+  <section class="pi-section" id="karta">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Dane</span><h2>Karta inwestycji</h2></div>
+    </header>
+    <div class="pi-facts">
+      {% for g in fact_groups %}
+      <div class="pi-facts__group">
+        <h3 class="pi-subhead">{{ g.label }}</h3>
+        <dl>{% for f in g.items %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
+      </div>
+      {% empty %}<p class="pi-muted">Karta inwestycji jest w przygotowaniu.</p>{% endfor %}
+    </div>
+    {% if inv.map_query %}
+    <div class="pi-map">
+      <iframe title="Mapa: {{ inv.location }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+        src="https://www.google.com/maps?q={{ inv.map_query|urlencode }}&z=15&output=embed"></iframe>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- ===================== DOKUMENTY ===================== -->
+  <section class="pi-section" id="dokumenty">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Do pobrania</span><h2>Dokumenty</h2></div>
+      {% if doc_count > 6 %}<label class="pi-search"><i class="ri-search-line"></i><input type="search" placeholder="Szukaj dokumentu…" data-doc-search></label>{% endif %}
+    </header>
+    {% if doc_groups|length > 1 %}
+    <div class="pi-chips" role="group" aria-label="Kategorie dokumentów">
+      <button type="button" class="is-active" data-doc-cat="">Wszystkie <em>{{ doc_count }}</em></button>
+      {% for g in doc_groups %}<button type="button" data-doc-cat="{{ g.key }}">{{ g.label }} <em>{{ g.items|length }}</em></button>{% endfor %}
+    </div>
+    {% endif %}
+    {% for g in doc_groups %}
+    <div class="pi-docs" data-doc-group="{{ g.key }}">
+      <h3 class="pi-subhead">{{ g.label }} <em>{{ g.items|length }}</em></h3>
+      <ul>
+        {% for d in g.items %}
+        <li class="pi-doc" data-doc="{{ d.title|lower }} {{ d.note|lower }}">
+          <span class="pi-doc__icon pi-doc__icon--{{ d.extension|lower }}"><i class="{{ d.icon }}"></i></span>
+          <div class="pi-doc__txt"><strong>{{ d.title }}</strong><span>{{ d.extension }}{% if d.size_bytes %} · {{ d.size_bytes|filesizeformat }}{% endif %}{% if d.date %} · {{ d.date|date:"d.m.Y" }}{% endif %}{% if d.note %} · {{ d.note }}{% endif %}</span></div>
+          <div class="pi-doc__act">
+            {% if d.extension == 'PDF' or d.extension == 'PNG' or d.extension == 'JPG' or d.extension == 'JPEG' or d.extension == 'WEBP' %}
+            <a class="pi-icon-btn" href="{% url 'inwestycje_document' inv.slug d.pk %}?podglad=1" target="_blank" rel="noopener" title="Podgląd"><i class="ri-eye-line"></i></a>
+            {% endif %}
+            <a class="pi-icon-btn pi-icon-btn--solid" href="{% url 'inwestycje_document' inv.slug d.pk %}" title="Pobierz"><i class="ri-download-2-line"></i></a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% empty %}
+    <div class="pi-empty"><i class="ri-folder-3-line"></i><h3>Brak dokumentów</h3><p>Dokumenty pojawią się tutaj, gdy opiekun je udostępni.</p></div>
+    {% endfor %}
+    <p class="pi-empty-search pi-muted" hidden>Brak dokumentów pasujących do wyszukiwania.</p>
+  </section>
+
+  <!-- ===================== WIZUALIZACJE ===================== -->
+  <section class="pi-section" id="wizualizacje">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Galeria</span><h2>Wizualizacje i zdjęcia</h2></div>
+    </header>
+    {% if visuals %}
+    <div class="pi-gallery">
+      {% for v in visuals %}
+      <a href="{{ v.image }}" data-lightbox="gal" class="pi-gallery__item{% if forloop.first %} pi-gallery__item--wide{% endif %}">
+        <img src="{{ v.image }}" alt="{{ v.title }}" loading="lazy">
+        <span><em>{{ v.get_kind_display }}</em>{{ v.title }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="pi-empty pi-empty--wide"><i class="ri-image-2-line"></i><h3>Wizualizacje już wkrótce</h3><p>Fotorealistyczne wizualizacje i&nbsp;zdjęcia z&nbsp;budowy pojawią się tutaj, gdy będą gotowe.</p></div>
+    {% endif %}
+  </section>
+
+  <!-- ===================== KONTAKT ===================== -->
+  <section class="pi-section pi-contact" id="kontakt">
+    <div class="pi-slants pi-slants--soft" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="pi-contact__in">
+      <div>
+        <span class="pi-eyebrow">Kontakt</span>
+        <h2>{% if inv.contact_name %}Twój opiekun inwestycji{% else %}Zespół MBT{% endif %}</h2>
+        {% if inv.contact_name %}<p class="pi-contact__name">{{ inv.contact_name }}{% if inv.contact_role %}<span>{{ inv.contact_role }}</span>{% endif %}</p>{% endif %}
+        <p class="pi-contact__slogan">Budujemy bez komplikacji</p>
+      </div>
+      <div class="pi-contact__links">
+        <a href="tel:{{ inv.contact_phone|default:'+48881444333'|cut:' ' }}"><i class="ri-phone-line"></i>{{ inv.contact_phone|default:"+48 881 444 333" }}</a>
+        <a href="mailto:{{ inv.contact_email|default:'hi@mbt.pl' }}"><i class="ri-mail-line"></i>{{ inv.contact_email|default:"hi@mbt.pl" }}</a>
+        <a href="https://mbt.pl" target="_blank" rel="noopener"><i class="ri-global-line"></i>www.mbt.pl</a>
+      </div>
+    </div>
+  </section>
+
+  {% if others %}
+  <section class="pi-section">
+    <h3 class="pi-subhead">Inne inwestycje</h3>
+    <div class="pi-others">{% for o in others %}<a href="{% url 'inwestycje_detail' o.slug %}">{{ o.name }} <i class="ri-arrow-right-line"></i></a>{% endfor %}</div>
+  </section>
+  {% endif %}
+</main>
+
+<footer class="pi-footer"><div class="pi-wrap">© MBT Modern Building Team · <a href="https://mbt.pl">www.mbt.pl</a> · Aktualizacja: {{ inv.updated_at|date:"d.m.Y" }}</div></footer>
+
+<div class="pi-lightbox" hidden><button type="button" class="pi-lightbox__close" aria-label="Zamknij"><i class="ri-close-line"></i></button><img alt=""></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/inwestycje/viewer.js?v=9" defer></script>
+<script src="/static/inwestycje/panel.js?v=9" defer></script>
+{% endblock %}
