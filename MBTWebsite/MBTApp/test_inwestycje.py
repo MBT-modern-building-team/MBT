@@ -26,8 +26,12 @@ class PanelInwestycjiTests(TestCase):
         self.inv_b.users.add(self.inwestor_b)
         self.admin = User.objects.create_user('admin-mbt', password=PW, is_staff=True)
 
-    def login(self, user):
-        self.client.force_login(user)
+    def login(self, user, client=None, app=False):
+        """Logowanie prawdziwym formularzem — tworzy wpis sesji panelu (InvestorSession)."""
+        c = client or self.client
+        r = c.post('/panel-inwestycji/', {'username': user.username, 'password': PW, 'app': '1' if app else ''})
+        assert r.status_code == 302, r.status_code
+        return c
 
     # ---------- logowanie ----------
     def test_anonim_przekierowany_do_logowania(self):
@@ -111,7 +115,8 @@ class PanelInwestycjiTests(TestCase):
         r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
         self.assertEqual(r.status_code, 200)
         self.assertIn('attachment', r['Content-Disposition'])
-        self.assertTrue(b''.join(r.streaming_content).startswith(b'%PDF'))
+        data = b''.join(r.streaming_content) if r.streaming else r.content
+        self.assertTrue(data.startswith(b'%PDF'))
         r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/?podglad=1')
         self.assertIn('inline', r['Content-Disposition'])
 
@@ -137,13 +142,31 @@ class PanelInwestycjiTests(TestCase):
         self.doc_a.save()
         self.assertEqual(self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/').status_code, 404)
 
-    def test_plik_z_r2_przekierowanie(self):
+    def test_plik_z_publicznego_r2_nie_jest_wydawany(self):
+        # media.mbt.pl jest publiczny — dokument stamtąd byłby dostępny dla każdego
+        for url in ('https://media.mbt.pl/inwestycje/abc/umowa.pdf',
+                    'https://pub-055b6d77c1e84acda77dbc29041f73ff.r2.dev/inwestycje/abc/umowa.pdf'):
+            self.doc_a.file = url
+            self.doc_a.save()
+            self.login(self.inwestor_a)
+            r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+            self.assertEqual(r.status_code, 404)
+
+    def test_walidacja_odrzuca_publiczny_magazyn(self):
+        from django.core.exceptions import ValidationError
         self.doc_a.file = 'https://media.mbt.pl/inwestycje/abc/umowa.pdf'
+        with self.assertRaises(ValidationError):
+            self.doc_a.full_clean()
+        self.inv_a.model_usdz = 'https://media.mbt.pl/inwestycje/abc/model.usdz'
+        with self.assertRaises(ValidationError):
+            self.inv_a.full_clean()
+
+    def test_plik_z_innego_url_przekierowanie(self):
+        self.doc_a.file = 'https://example.com/umowa.pdf'
         self.doc_a.save()
         self.login(self.inwestor_a)
         r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(r['Location'], 'https://media.mbt.pl/inwestycje/abc/umowa.pdf')
 
     # ---------- postęp ----------
     def test_postep_wazony(self):
@@ -182,3 +205,181 @@ class PanelInwestycjiTests(TestCase):
         r = self.client.get('/panel-inwestycji/inwestycja-a/')
         self.assertContains(r, 'pi-install-slot')
         self.assertContains(r, 'pi-gauge')
+
+
+# --------------------------------------------------------------------------- #
+# Bezpieczeństwo: sesje, dziennik, prywatny magazyn, znak wodny, limity
+# --------------------------------------------------------------------------- #
+from datetime import timedelta  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.core import mail  # noqa: E402
+from django.test import Client  # noqa: E402
+from django.utils import timezone  # noqa: E402
+
+from MBTApp import inwestycje_private  # noqa: E402
+from MBTApp.inwestycjeViews import DOWNLOAD_LIMIT, SESSION_KEY  # noqa: E402
+from MBTApp.models import InvestorAccessLog, InvestorSession  # noqa: E402
+
+PDF_PATH = 'inwestycje/pro-bikes/dokumenty/PZT_2026.09.18.pdf'
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class BezpieczenstwoPaneluTests(TestCase):
+    setUp = PanelInwestycjiTests.setUp
+    login = PanelInwestycjiTests.login
+
+    def _detail(self, c=None):
+        return (c or self.client).get('/panel-inwestycji/inwestycja-a/')
+
+    # ---- sesje ----
+    def test_wylogowanie_uniewaznia_skopiowane_ciasteczko(self):
+        self.login(self.inwestor_a)
+        stolen = self.client.cookies['mbt_sessionid'].value
+        self.client.post('/panel-inwestycji/wyloguj/')
+        thief = Client()
+        thief.cookies['mbt_sessionid'] = stolen
+        r = self._detail(thief)
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r['Location'].startswith('/panel-inwestycji/'))
+
+    def test_wyloguj_wszedzie(self):
+        phone, laptop = Client(), Client()
+        self.login(self.inwestor_a, phone)
+        self.login(self.inwestor_a, laptop)
+        self.assertEqual(self._detail(laptop).status_code, 200)
+        phone.post('/panel-inwestycji/wyloguj-wszedzie/')
+        self.assertEqual(self._detail(laptop).status_code, 302)
+        self.assertFalse(InvestorSession.objects.filter(user=self.inwestor_a, revoked_at__isnull=True).exists())
+        self.assertTrue(InvestorAccessLog.objects.filter(action='logout_all').exists())
+
+    def test_uniewaznienie_w_cms(self):
+        self.login(self.inwestor_a)
+        InvestorSession.objects.filter(user=self.inwestor_a).update(revoked_at=timezone.now())
+        self.assertEqual(self._detail().status_code, 302)
+
+    def test_sesja_wygasa(self):
+        self.login(self.inwestor_a)
+        InvestorSession.objects.filter(user=self.inwestor_a).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self._detail().status_code, 302)
+
+    def test_sesja_bez_wpisu_panelu_nie_wpuszcza(self):
+        self.client.force_login(self.inwestor_a)          # np. stare ciasteczko sprzed zmian
+        self.assertEqual(self._detail().status_code, 302)
+
+    def test_czas_sesji_aplikacja_30_dni_przegladarka_1_dzien(self):
+        self.login(self.inwestor_a, app=True)
+        rec = InvestorSession.objects.get(user=self.inwestor_a)
+        self.assertTrue(rec.is_app)
+        self.assertGreater(rec.expires_at - timezone.now(), timedelta(days=29))
+        self.assertGreater(self.client.cookies['mbt_sessionid']['max-age'], 29 * 86400)
+        c = self.login(self.inwestor_b, Client())
+        rec = InvestorSession.objects.get(user=self.inwestor_b)
+        self.assertFalse(rec.is_app)
+        self.assertLess(rec.expires_at - timezone.now(), timedelta(days=1, minutes=1))
+        self.assertLessEqual(c.cookies['mbt_sessionid']['max-age'], 86400)
+
+    def test_lista_urzadzen_w_panelu(self):
+        self.login(self.inwestor_a)
+        r = self._detail()
+        self.assertContains(r, 'Twoje urządzenia')
+        self.assertContains(r, 'to urządzenie')
+
+    # ---- dziennik i nowe urządzenie ----
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_nowe_urzadzenie_mail_i_dziennik(self):
+        self.inv_a.contact_email = 'opiekun@mbt.pl'
+        self.inv_a.save()
+        self.inwestor_a.email = 'inwestor@example.com'
+        self.inwestor_a.save()
+        self.login(self.inwestor_a)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(set(mail.outbox[0].to), {'opiekun@mbt.pl', 'inwestor@example.com'})
+        self.assertIn('nowego urządzenia', mail.outbox[0].subject)
+        self.assertTrue(InvestorAccessLog.objects.filter(action='login_new_device', username='inwestor-a').exists())
+        # to samo urządzenie (ciasteczko) -> bez maila
+        self.client.post('/panel-inwestycji/wyloguj/')
+        self.login(self.inwestor_a)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(InvestorAccessLog.objects.filter(action='login', username='inwestor-a').exists())
+
+    def test_dziennik_pobran(self):
+        self.login(self.inwestor_a)
+        self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/?podglad=1')
+        self.assertTrue(InvestorAccessLog.objects.filter(action='download', document=self.doc_a).exists())
+        self.assertTrue(InvestorAccessLog.objects.filter(action='preview', document=self.doc_a).exists())
+
+    def test_limit_pobran(self):
+        self.login(self.inwestor_a)
+        InvestorAccessLog.objects.bulk_create([
+            InvestorAccessLog(user=self.inwestor_a, username='inwestor-a', action='download')
+            for _ in range(DOWNLOAD_LIMIT)])
+        r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.assertEqual(r.status_code, 429)
+        self.assertTrue(InvestorAccessLog.objects.filter(action='rate_limited').exists())
+
+    # ---- znak wodny ----
+    def test_pdf_ma_znak_wodny(self):
+        import io
+        from pypdf import PdfReader
+        self.login(self.inwestor_a)
+        r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.assertEqual(r.status_code, 200)
+        data = b''.join(r.streaming_content) if r.streaming else r.content
+        text = PdfReader(io.BytesIO(data)).pages[0].extract_text()
+        self.assertIn('inwestor-a', text)
+        self.assertIn('POUFNE', text)
+
+    # ---- prywatny magazyn ----
+    def test_r2_bez_konfiguracji_404(self):
+        self.doc_a.file = 'r2:inwestycje/1/abc-umowa.pdf'
+        self.doc_a.save()
+        self.login(self.inwestor_a)
+        with mock.patch.object(inwestycje_private, 'configured', return_value=False):
+            r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.assertEqual(r.status_code, 404)
+
+    def test_r2_link_podpisany(self):
+        self.doc_a.file = 'r2:inwestycje/1/abc-plan.dwg'
+        self.doc_a.save()
+        self.login(self.inwestor_a)
+        with mock.patch.object(inwestycje_private, 'configured', return_value=True), \
+                mock.patch.object(inwestycje_private, 'download_url', return_value='https://x.r2.cloudflarestorage.com/s') as dl:
+            r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r['Location'], 'https://x.r2.cloudflarestorage.com/s')
+        self.assertEqual(dl.call_args[0][0], 'inwestycje/1/abc-plan.dwg')
+
+    def test_r2_pdf_ze_znakiem_wodnym(self):
+        import os
+        from django.conf import settings
+        with open(os.path.join(settings.BASE_DIR, 'private', PDF_PATH), 'rb') as fh:
+            raw = fh.read()
+        self.doc_a.file = 'r2:inwestycje/1/abc-pzt.pdf'
+        self.doc_a.save()
+        self.login(self.inwestor_a)
+        with mock.patch.object(inwestycje_private, 'configured', return_value=True), \
+                mock.patch.object(inwestycje_private, 'read', return_value=raw):
+            r = self.client.get(f'/panel-inwestycji/inwestycja-a/dokument/{self.doc_a.pk}/')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        self.assertNotEqual(r.content, raw)
+
+    def test_cms_wgrywanie_tylko_dla_pracownika(self):
+        self.login(self.inwestor_a)
+        r = self.client.post('/panel-inwestycji/cms/wgraj/', {'filename': 'a.pdf'})
+        self.assertEqual(r.status_code, 302)                      # przekierowanie do logowania admina
+        self.client.force_login(self.admin)
+        with mock.patch.object(inwestycje_private, 'configured', return_value=False):
+            r = self.client.post('/panel-inwestycji/cms/wgraj/', {'filename': 'a.pdf'})
+        self.assertEqual(r.status_code, 503)
+        with mock.patch.object(inwestycje_private, 'configured', return_value=True), \
+                mock.patch.object(inwestycje_private, 'upload_url',
+                                  return_value=('https://put', 'r2:inwestycje/7/x-a.pdf')) as up:
+            r = self.client.post('/panel-inwestycji/cms/wgraj/', {'filename': 'Umowa ż.pdf', 'folder': '7'})
+        self.assertEqual(r.json()['ref'], 'r2:inwestycje/7/x-a.pdf')
+        self.assertEqual(up.call_args[0][0], 'inwestycje/7')
+
+    def test_bezpieczna_nazwa_pliku(self):
+        self.assertEqual(inwestycje_private.safe_filename('../Umowa źródło.PDF'), 'Umowa-zrodo.pdf')

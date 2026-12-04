@@ -26,9 +26,11 @@ MAX_DIMENSION = 1920
 WEBP_QUALITY = 82
 
 
-DEFAULT_R2_ACCOUNT_ID = 'b769f6bfd2f82b3510f4fec0807b0134'
-DEFAULT_R2_ACCESS_KEY_ID = '84d9e38f6a5c1482e92c2dcb0c95a078'
-DEFAULT_R2_SECRET_ACCESS_KEY = 'a7d28e19e3bc9a7150fbcc4bf9bea7cce3b45816ec68f470be89da42c0490f62'
+# Dane dostępowe R2 są WYŁĄCZNIE w zmiennych środowiskowych (Vercel → Settings →
+# Environment Variables; lokalnie MBTWebsite/.env). Nigdy nie wpisuj kluczy do kodu.
+# Bez R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY upload idzie lokalnie.
+# UWAGA: bucket jest publiczny (media.mbt.pl) — tylko zdjęcia i materiały strony.
+# Poufne dokumenty (panel inwestycji) trzymamy w MBTWebsite/private/.
 DEFAULT_R2_BUCKET = 'mbt-media'
 DEFAULT_R2_PUBLIC_URL = 'https://media.mbt.pl'
 
@@ -38,39 +40,62 @@ def _clean_env(val, placeholder):
     if not val:
         return None
     val = str(val).strip()
-    if val == placeholder or placeholder.upper() in val.upper():
+    if not val or val == placeholder or placeholder.upper() in val.upper():
         return None
     return val
 
 
 def _get_r2_config():
-    """Zwraca bezpieczną krotkę (account_id, access_key, secret_key, bucket, public_url)."""
-    raw_account_id = _clean_env(os.getenv('R2_ACCOUNT_ID'), 'R2_ACCOUNT_ID')
-    if raw_account_id:
+    """Zwraca krotkę (account_id, access_key, secret_key, bucket, public_url).
+
+    Brakujące dane dostępowe -> None (wtedy _r2_configured() zwraca False).
+    """
+    account_id = _clean_env(os.getenv('R2_ACCOUNT_ID'), 'R2_ACCOUNT_ID')
+    if account_id:
         # Obsłuż przypadek, gdy ktoś wkleił cały URL: https://<id>.r2.cloudflarestorage.com
-        cleaned = raw_account_id.replace('https://', '').replace('http://', '').split('.')[0].strip()
-        account_id = cleaned if len(cleaned) >= 16 else DEFAULT_R2_ACCOUNT_ID
-    else:
-        account_id = DEFAULT_R2_ACCOUNT_ID
+        account_id = account_id.replace('https://', '').replace('http://', '').split('.')[0].strip() or None
 
     access_key = _clean_env(os.getenv('R2_ACCESS_KEY_ID'), 'R2_ACCESS_KEY_ID')
-    if not access_key or len(access_key) < 16:
-        access_key = DEFAULT_R2_ACCESS_KEY_ID
-
     secret_key = _clean_env(os.getenv('R2_SECRET_ACCESS_KEY'), 'R2_SECRET_ACCESS_KEY')
-    if not secret_key or len(secret_key) < 16:
-        secret_key = DEFAULT_R2_SECRET_ACCESS_KEY
-    
-    bucket_env = _clean_env(os.getenv('R2_BUCKET'), 'R2_BUCKET')
-    # Jeśli podano stary bucket 'mbt' zamiast 'mbt-media' lub placeholder, użyj 'mbt-media'
-    if not bucket_env or bucket_env == 'mbt':
+
+    bucket = _clean_env(os.getenv('R2_BUCKET'), 'R2_BUCKET')
+    # Stary bucket 'mbt' zamiast 'mbt-media'
+    if not bucket or bucket == 'mbt':
         bucket = DEFAULT_R2_BUCKET
-    else:
-        bucket = bucket_env
-        
+
     public_url = _clean_env(os.getenv('R2_PUBLIC_URL'), 'R2_PUBLIC_URL') or DEFAULT_R2_PUBLIC_URL
 
     return account_id, access_key, secret_key, bucket, public_url
+
+
+def _require_r2_config():
+    cfg = _get_r2_config()
+    if not all(cfg[:3]):
+        raise RuntimeError('Brak konfiguracji R2: ustaw R2_ACCOUNT_ID, R2_ACCESS_KEY_ID '
+                           'i R2_SECRET_ACCESS_KEY w zmiennych środowiskowych.')
+    return cfg
+
+
+PUBLIC_MEDIA_HOST_SUFFIXES = ('.r2.dev', '.r2.cloudflarestorage.com')
+
+
+def is_public_media_url(ref) -> bool:
+    """True, jeśli ref wskazuje publiczny magazyn (media.mbt.pl, R2_PUBLIC_URL, *.r2.dev).
+
+    Taki plik może pobrać każdy, kto zna adres — nie wolno tam trzymać dokumentów
+    inwestorów ani innych poufnych plików.
+    """
+    from urllib.parse import urlsplit
+
+    ref = (ref or '').strip()
+    if not ref.lower().startswith(('http://', 'https://', '//')):
+        return False
+    host = (urlsplit(ref if not ref.startswith('//') else 'https:' + ref).hostname or '').lower()
+    if not host:
+        return False
+    public_hosts = {urlsplit(DEFAULT_R2_PUBLIC_URL).hostname,
+                    urlsplit(_get_r2_config()[4]).hostname}
+    return host in public_hosts or host.endswith(PUBLIC_MEDIA_HOST_SUFFIXES)
 
 
 def _r2_configured():
@@ -83,7 +108,7 @@ def _upload_to_r2(key, data: bytes, content_type: str) -> str:
     import boto3
     from botocore.config import Config
 
-    account_id, access_key, secret_key, bucket, public_base = _get_r2_config()
+    account_id, access_key, secret_key, bucket, public_base = _require_r2_config()
     endpoint = f'https://{account_id}.r2.cloudflarestorage.com'
 
     client = boto3.client(
@@ -114,7 +139,7 @@ def generate_r2_presigned_upload_url(filename, folder='uploads', content_type=No
     import boto3
     from botocore.config import Config
 
-    account_id, access_key, secret_key, bucket, public_base = _get_r2_config()
+    account_id, access_key, secret_key, bucket, public_base = _require_r2_config()
     endpoint = f'https://{account_id}.r2.cloudflarestorage.com'
 
     ext = os.path.splitext(filename or '')[1].lower()

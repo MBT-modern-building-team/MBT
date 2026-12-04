@@ -4,16 +4,29 @@
 * Administrator (is_staff) widzi wszystkie i ma skróty do edycji w CMS.
 * Pliki (dokumenty, model 3D/AR) wydaje widok po sprawdzeniu dostępu:
   ścieżka w MBTWebsite/private/ -> FileResponse, pełny URL -> przekierowanie.
+  Adresy publicznego magazynu (media.mbt.pl / R2) są odrzucane — pliki stamtąd
+  może pobrać każdy, więc dokumenty inwestora nie mogą tam leżeć.
+* Pliki z prywatnego magazynu R2 („r2:<klucz>”) wydajemy linkiem ważnym 5 minut.
+  PDF-y dostają przy pobraniu znak wodny (login + data).
+* Każde logowanie to wpis InvestorSession sprawdzany przy każdym wejściu — wylogowanie
+  i „wyloguj ze wszystkich urządzeń” działa od razu, choć sesja Django jest w ciasteczku.
+  Aplikacja z ekranu głównego: sesja 30 dni, zwykła przeglądarka: 1 dzień.
+* Dziennik dostępu (InvestorAccessLog): logowania, pobrania, podglądy, AR;
+  logowanie z nowego urządzenia -> e-mail do inwestora i opiekuna.
 * Odpowiedzi są prywatne (Cache-Control: private, no-store) — CDN ich nie trzyma.
 """
+import logging
 import mimetypes
 import os
+import secrets
 from datetime import timedelta
 from functools import wraps
 from itertools import groupby
 
 from django.conf import settings
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import authenticate, login, logout
+from django.core.mail import send_mail
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -22,12 +35,25 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
-from MBTApp.models import Investment, InvestmentDocument, InvestorLoginAttempt
+from MBTApp import inwestycje_private as private_store
+from MBTApp.models import (Investment, InvestmentDocument, InvestorAccessLog, InvestorLoginAttempt,
+                           InvestorSession)
+from MBTApp.storage import is_public_media_url
+
+logger = logging.getLogger(__name__)
 
 PRIVATE_DIR = os.path.join(settings.BASE_DIR, 'private')
 LOGIN_URL = '/panel-inwestycji/'
 MAX_FAILED = 8                   # nieudanych prób ...
 FAILED_WINDOW = timedelta(minutes=15)   # ... w tym oknie -> blokada
+
+SESSION_KEY = 'pi_sid'                  # klucz wpisu InvestorSession w sesji Django
+APP_SESSION_AGE = timedelta(days=30)    # aplikacja z ekranu głównego
+WEB_SESSION_AGE = timedelta(days=1)     # zwykła przeglądarka
+DEVICE_COOKIE = 'mbt_pi_dev'            # rozpoznawanie znanych urządzeń (mail o nowym urządzeniu)
+TOUCH_EVERY = timedelta(minutes=5)      # jak często zapisywać „ostatnio aktywna”
+DOWNLOAD_LIMIT = 60                     # pobrań/podglądów ...
+DOWNLOAD_WINDOW = timedelta(minutes=10)  # ... w tym oknie na jedno konto
 
 DOC_ICONS = {
     'PDF': 'ri-file-pdf-2-line', 'DWG': 'ri-draft-line', 'DXF': 'ri-draft-line',
@@ -44,13 +70,56 @@ def _private(response):
     return response
 
 
+def _current_session(request):
+    """Aktywny wpis InvestorSession tej sesji albo None (wylogowany / unieważniony / wygasły)."""
+    if not request.user.is_authenticated:
+        return None
+    key = request.session.get(SESSION_KEY)
+    if not key:
+        return None
+    rec = InvestorSession.objects.filter(key=key, user=request.user).first()
+    if rec is None or not rec.is_active:
+        return None
+    now = timezone.now()
+    if now - rec.last_seen > TOUCH_EVERY:
+        InvestorSession.objects.filter(pk=rec.pk).update(last_seen=now)
+        rec.last_seen = now
+    return rec
+
+
+def _end_invalid_session(request):
+    """Zalogowany w Django, ale bez ważnego wpisu sesji panelu -> wyloguj."""
+    if request.user.is_authenticated and _current_session(request) is None:
+        key = request.session.get(SESSION_KEY)
+        if key:
+            _log(request, 'revoked', detail='Sesja unieważniona lub wygasła')
+        logout(request)
+        return True
+    return False
+
+
 def investor_required(view):
     @wraps(view)
     def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
+        rec = _current_session(request)
+        if rec is None:
+            if request.user.is_authenticated:
+                _end_invalid_session(request)
             return _private(redirect(f'{LOGIN_URL}?next={request.path}'))
+        request.investor_session = rec
         return view(request, *args, **kwargs)
     return wrapper
+
+
+def _log(request, action, inv=None, doc=None, detail='', user=None):
+    user = user or (request.user if request.user.is_authenticated else None)
+    try:
+        InvestorAccessLog.objects.create(
+            user=user, username=(user.get_username() if user else '')[:150], action=action,
+            investment=inv, document=doc, detail=detail[:300],
+            ip_address=_client_ip(request), user_agent=request.META.get('HTTP_USER_AGENT', '')[:300])
+    except Exception:
+        logger.exception('Dziennik panelu inwestycji: nie zapisano wpisu %s', action)
 
 
 def _visible_investments(user):
@@ -107,12 +176,81 @@ def login_view(request):
             return _private(render(request, 'inwestycje/login.html', ctx, status=401))
         InvestorLoginAttempt.objects.filter(username__iexact=username).delete()
         login(request, user)
-        return _private(redirect(nxt or 'inwestycje_home'))
+        resp = _private(redirect(nxt or 'inwestycje_home'))
+        _start_session(request, resp, user, is_app=request.POST.get('app') == '1')
+        return resp
+    ctx['app'] = request.GET.get('app') == '1'
     return _private(render(request, 'inwestycje/login.html', ctx))
+
+
+def _start_session(request, response, user, is_app):
+    age = APP_SESSION_AGE if is_app else WEB_SESSION_AGE
+    device = request.COOKIES.get(DEVICE_COOKIE, '')
+    known = bool(device) and InvestorSession.objects.filter(user=user, device_id=device).exists()
+    if not device:
+        device = secrets.token_urlsafe(24)
+    rec = InvestorSession.objects.create(
+        user=user, key=secrets.token_urlsafe(32), device_id=device, is_app=is_app,
+        ip_address=_client_ip(request), user_agent=request.META.get('HTTP_USER_AGENT', '')[:300],
+        expires_at=timezone.now() + age)
+    request.session[SESSION_KEY] = rec.key
+    request.session.set_expiry(int(age.total_seconds()))
+    response.set_cookie(DEVICE_COOKIE, device, max_age=60 * 60 * 24 * 400, httponly=True,
+                        secure=request.is_secure(), samesite='Lax', path=LOGIN_URL)
+    _log(request, 'login' if known else 'login_new_device', detail=rec.device_label, user=user)
+    if not known:
+        _notify_new_device(request, user, rec)
+    return rec
+
+
+def _notify_new_device(request, user, rec):
+    """E-mail do inwestora (jeśli ma adres) i opiekunów jego inwestycji."""
+    mail_ready = settings.EMAIL_HOST_USER or not settings.EMAIL_BACKEND.endswith('smtp.EmailBackend')
+    if not mail_ready:
+        return
+    recipients = []
+    if user.email:
+        recipients.append(user.email)
+    for inv in Investment.objects.filter(users=user):
+        if inv.contact_email:
+            recipients.append(inv.contact_email)
+    if not recipients and getattr(settings, 'SITE_EMAIL', ''):
+        recipients.append(settings.SITE_EMAIL)
+    recipients = list(dict.fromkeys(r.strip() for r in recipients if r and r.strip()))
+    if not recipients:
+        return
+    when = timezone.localtime(rec.created_at).strftime('%d.%m.%Y %H:%M')
+    body = (
+        f'Konto „{user.get_username()}” zalogowało się do Panelu inwestycji MBT z nowego urządzenia.\n\n'
+        f'Urządzenie: {rec.device_label}\n'
+        f'Adres IP: {rec.ip_address or "nieznany"}\n'
+        f'Czas: {when}\n\n'
+        'Jeśli to nie Ty, zadzwoń do MBT: +48 881 444 333 albo napisz na hi@mbt.pl. '
+        'Opiekun inwestycji może od razu wylogować to urządzenie w CMS.\n\n'
+        'MBT Modern Building Team · Budujemy bez komplikacji\nwww.mbt.pl'
+    )
+    try:
+        send_mail('Panel inwestycji MBT: logowanie z nowego urządzenia', body,
+                  settings.DEFAULT_FROM_EMAIL or None, recipients, fail_silently=False)
+    except Exception:
+        logger.exception('Panel inwestycji: nie wysłano maila o nowym urządzeniu')
 
 
 @require_POST
 def logout_view(request):
+    key = request.session.get(SESSION_KEY)
+    if key and request.user.is_authenticated:
+        InvestorSession.objects.filter(key=key, revoked_at__isnull=True).update(revoked_at=timezone.now())
+        _log(request, 'logout')
+    logout(request)
+    return _private(redirect(LOGIN_URL))
+
+
+@require_POST
+@investor_required
+def logout_all_view(request):
+    n = InvestorSession.objects.filter(user=request.user, revoked_at__isnull=True).update(revoked_at=timezone.now())
+    _log(request, 'logout_all', detail=f'Unieważnione sesje: {n}')
     logout(request)
     return _private(redirect(LOGIN_URL))
 
@@ -123,7 +261,7 @@ def logout_view(request):
 @never_cache
 def home(request):
     """/panel-inwestycji/: logowanie, a po zalogowaniu lista lub od razu jedyna inwestycja."""
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated or _end_invalid_session(request):
         return login_view(request)
     investments = list(_visible_investments(request.user).prefetch_related('stages'))
     if len(investments) == 1 and not request.user.is_staff:
@@ -166,7 +304,15 @@ def detail(request, slug):
         'others': list(_visible_investments(request.user).exclude(pk=inv.pk)) if request.user.is_staff else [],
         'is_admin': request.user.is_staff,
         'gauge': _gauge(inv.progress),
+        'devices': list(InvestorSession.objects.filter(
+            user=request.user, revoked_at__isnull=True, expires_at__gt=timezone.now())[:10]),
+        'current_session': request.investor_session,
     }
+    seen_key = f'pi_seen_{inv.pk}'
+    now_ts = int(timezone.now().timestamp())
+    if now_ts - int(request.session.get(seen_key, 0)) > 30 * 60:
+        request.session[seen_key] = now_ts
+        _log(request, 'view', inv=inv)
     for f in ctx['highlights']:
         f.icon = _kpi_icon(f.label)
     return _private(render(request, 'inwestycje/panel.html', ctx))
@@ -240,38 +386,131 @@ def service_worker(request):
 # --------------------------------------------------------------------------- #
 # Pliki (po sprawdzeniu dostępu)
 # --------------------------------------------------------------------------- #
-def _serve(ref, filename=None, content_type=None, inline=False):
+WATERMARK_EXT = {'.pdf'}
+
+
+def _serve(request, ref, filename=None, content_type=None, inline=False, watermark=False):
     if not ref:
         raise Http404()
+    if is_public_media_url(ref):
+        logger.error('Panel inwestycji: plik w publicznym magazynie, nie wydaję: %s', ref)
+        raise Http404()
+    ext = os.path.splitext(ref.split('?')[0])[1].lower()
+    filename = filename or os.path.basename(ref.split('?')[0])
+    ctype = content_type or mimetypes.guess_type(filename)[0] or mimetypes.guess_type(ref)[0] \
+        or 'application/octet-stream'
+    stamp = watermark and ext in WATERMARK_EXT
+
+    # --- prywatny magazyn R2 ---
+    if private_store.is_private_ref(ref):
+        if not private_store.configured():
+            logger.error('Panel inwestycji: brak konfiguracji prywatnego magazynu R2 dla %s', ref)
+            raise Http404()
+        key = private_store.key_of(ref)
+        try:
+            if stamp:
+                data = _stamp(request, private_store.read(key))
+                if data is not None:
+                    if len(data) <= private_store.DIRECT_LIMIT:
+                        return _bytes_response(data, filename, ctype, inline)
+                    key = private_store.write_temp(data, filename, ctype)
+            return HttpResponseRedirect(private_store.download_url(key, filename, ctype, inline))
+        except Exception:
+            logger.exception('Panel inwestycji: błąd prywatnego magazynu dla %s', ref)
+            raise Http404()
+
     if ref.startswith(('http://', 'https://')):
         return HttpResponseRedirect(ref)
+
+    # --- plik w MBTWebsite/private/ ---
     root = os.path.realpath(PRIVATE_DIR)
     path = os.path.realpath(os.path.join(root, ref.lstrip('/')))
     if os.path.commonpath([root, path]) != root or not os.path.isfile(path):
         raise Http404()
-    ctype = content_type or mimetypes.guess_type(path)[0] or 'application/octet-stream'
-    resp = FileResponse(open(path, 'rb'), content_type=ctype, as_attachment=not inline,
-                        filename=filename or os.path.basename(path))
+    if stamp:
+        with open(path, 'rb') as fh:
+            data = _stamp(request, fh.read())
+        if data is not None:
+            return _bytes_response(data, filename, ctype, inline)
+    return FileResponse(open(path, 'rb'), content_type=ctype, as_attachment=not inline, filename=filename)
+
+
+def _stamp(request, data):
+    user = request.user
+    who = user.get_full_name() or user.get_username()
+    if user.get_full_name():
+        who = f'{who} ({user.get_username()})'
+    when = timezone.localtime().strftime('%d.%m.%Y %H:%M')
+    out = private_store.watermark_pdf(data, who, when)
+    if out is None:
+        logger.warning('Panel inwestycji: PDF bez znaku wodnego (nie dało się oznaczyć)')
+    return out
+
+
+def _bytes_response(data, filename, ctype, inline):
+    resp = HttpResponse(data, content_type=ctype)
+    resp['Content-Disposition'] = private_store._disposition(filename, inline)
+    resp['Content-Length'] = str(len(data))
     return resp
+
+
+def _over_download_limit(request):
+    since = timezone.now() - DOWNLOAD_WINDOW
+    n = InvestorAccessLog.objects.filter(user=request.user, action__in=('download', 'preview'),
+                                         created_at__gte=since).count()
+    return n >= DOWNLOAD_LIMIT
 
 
 @investor_required
 def document(request, slug, doc_id):
     inv = _get_investment(request, slug)
     doc = get_object_or_404(InvestmentDocument, pk=doc_id, investment=inv)
-    ext = os.path.splitext(doc.file.split('?')[0])[1]
     inline = request.GET.get('podglad') == '1'
-    return _private(_serve(doc.file, filename=f'{doc.title}{ext}', inline=inline))
+    if _over_download_limit(request):
+        _log(request, 'rate_limited', inv=inv, doc=doc)
+        resp = HttpResponse('Za dużo pobrań w krótkim czasie. Spróbuj ponownie za kilka minut '
+                            'albo skontaktuj się z MBT: hi@mbt.pl, +48 881 444 333.',
+                            status=429, content_type='text/plain; charset=utf-8')
+        resp['Retry-After'] = str(int(DOWNLOAD_WINDOW.total_seconds()))
+        return _private(resp)
+    _log(request, 'preview' if inline else 'download', inv=inv, doc=doc)
+    ext = os.path.splitext(doc.file.split('?')[0])[1]
+    return _private(_serve(request, doc.file, filename=f'{doc.title}{ext}', inline=inline, watermark=True))
 
 
 @investor_required
 def model_usdz(request, slug):
     inv = _get_investment(request, slug)
-    return _private(_serve(inv.model_usdz, filename=f'{inv.slug}.usdz',
+    _log(request, 'model_ar', inv=inv)
+    return _private(_serve(request, inv.model_usdz, filename=f'{inv.slug}.usdz',
                            content_type='model/vnd.usdz+zip', inline=True))
 
 
 @investor_required
 def model_web(request, slug):
     inv = _get_investment(request, slug)
-    return _private(_serve(inv.model_web, content_type='application/octet-stream', inline=True))
+    return _private(_serve(request, inv.model_web, filename=f'{inv.slug}.bin',
+                           content_type='application/octet-stream', inline=True))
+
+
+# --------------------------------------------------------------------------- #
+# CMS: wgrywanie plików prosto do prywatnego magazynu
+# --------------------------------------------------------------------------- #
+@staff_member_required
+@require_POST
+def cms_upload_url(request):
+    """Zwraca podpisany link PUT (ważny godzinę) — przeglądarka pracownika wysyła plik
+    bezpośrednio do prywatnego bucketu, bez limitu 4,5 MB Vercela."""
+    if not private_store.configured():
+        return JsonResponse({'ok': False, 'error': 'Prywatny magazyn nie jest skonfigurowany '
+                             '(brak R2_PRIVATE_BUCKET w zmiennych środowiskowych Vercela).'}, status=503)
+    folder = ''.join(ch for ch in request.POST.get('folder', '') if ch.isalnum() or ch in '-_') or 'nowa'
+    filename = request.POST.get('filename', 'plik')[:200]
+    ctype = (request.POST.get('content_type') or mimetypes.guess_type(filename)[0]
+             or 'application/octet-stream')[:100]
+    try:
+        url, ref = private_store.upload_url(f'inwestycje/{folder}', filename, ctype)
+    except Exception:
+        logger.exception('Panel inwestycji: nie udało się przygotować wgrywania')
+        return JsonResponse({'ok': False, 'error': 'Nie udało się połączyć z prywatnym magazynem.'}, status=500)
+    return JsonResponse({'ok': True, 'upload_url': url, 'ref': ref, 'content_type': ctype})

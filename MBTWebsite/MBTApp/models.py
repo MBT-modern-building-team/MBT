@@ -547,6 +547,17 @@ class SurveyResponse(models.Model):
 #   * ścieżkę względną do katalogu MBTWebsite/private/ — plik w repozytorium,
 #     panel wysyła go sam (limit odpowiedzi Vercel: 4,5 MB).
 
+def _reject_public_media(obj, fields):
+    """Panel inwestycji: pliki nie mogą leżeć w publicznym magazynie (media.mbt.pl / R2)."""
+    from django.core.exceptions import ValidationError
+    from MBTApp.storage import is_public_media_url
+    errors = {f: 'Ten adres jest publiczny (media.mbt.pl / R2) — każdy może go pobrać. '
+                 'Użyj przycisku „Wgraj do prywatnego magazynu” albo podaj ścieżkę w MBTWebsite/private/.'
+              for f in fields if is_public_media_url(getattr(obj, f, ''))}
+    if errors:
+        raise ValidationError(errors)
+
+
 class Investment(models.Model):
     STATUS_CHOICES = [
         ('przygotowanie', 'Przygotowanie inwestycji'),
@@ -597,6 +608,10 @@ class Investment(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        _reject_public_media(self, ('model_web', 'model_usdz'))
 
     def can_view(self, user):
         if not (user and user.is_authenticated and user.is_active):
@@ -698,7 +713,9 @@ class InvestmentDocument(models.Model):
     title = models.CharField('Nazwa dokumentu', max_length=200)
     category = models.CharField('Kategoria', max_length=20, choices=CATEGORY_CHOICES, default='projekt')
     file = models.CharField('Plik', max_length=500,
-                            help_text='Wgraj plik albo wpisz URL / ścieżkę w katalogu private/.')
+                            help_text='Wgraj plik przyciskiem obok — trafi do prywatnego magazynu (wpis „r2:…”). '
+                                      'Można też podać ścieżkę w katalogu MBTWebsite/private/. '
+                                      'Nie używaj adresów media.mbt.pl — ten magazyn jest publiczny.')
     date = models.DateField('Data dokumentu', null=True, blank=True)
     note = models.CharField('Opis', max_length=250, blank=True)
     size_bytes = models.PositiveIntegerField('Rozmiar (bajty)', null=True, blank=True)
@@ -711,6 +728,10 @@ class InvestmentDocument(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        _reject_public_media(self, ('file',))
 
     @property
     def extension(self):
@@ -748,3 +769,91 @@ class InvestorLoginAttempt(models.Model):
     class Meta:
         verbose_name = 'Nieudane logowanie (panel inwestycji)'
         verbose_name_plural = 'Nieudane logowania (panel inwestycji)'
+
+
+class InvestorSession(models.Model):
+    """Zalogowane urządzenie w panelu inwestycji.
+
+    Sesja Django jest w podpisanym ciasteczku, więc sama nie da się unieważnić.
+    Ten wpis jest sprawdzany przy każdym wejściu do panelu: wylogowanie,
+    „wyloguj ze wszystkich urządzeń” albo unieważnienie w CMS działa od razu.
+    """
+    user = models.ForeignKey('auth.User', on_delete=models.CASCADE, related_name='investor_sessions',
+                             verbose_name='Użytkownik')
+    key = models.CharField(max_length=64, unique=True, editable=False)
+    device_id = models.CharField('Urządzenie', max_length=64, db_index=True, blank=True)
+    is_app = models.BooleanField('Aplikacja z ekranu głównego', default=False)
+    ip_address = models.GenericIPAddressField('IP', null=True, blank=True)
+    user_agent = models.CharField('Przeglądarka', max_length=300, blank=True)
+    created_at = models.DateTimeField('Zalogowano', auto_now_add=True)
+    last_seen = models.DateTimeField('Ostatnio aktywna', auto_now_add=True)
+    expires_at = models.DateTimeField('Wygasa')
+    revoked_at = models.DateTimeField('Unieważniona', null=True, blank=True)
+
+    class Meta:
+        ordering = ['-last_seen']
+        verbose_name = 'Sesja inwestora'
+        verbose_name_plural = 'Sesje inwestorów (urządzenia)'
+
+    def __str__(self):
+        return f'{self.user} · {self.device_label}'
+
+    @property
+    def is_active(self):
+        from django.utils import timezone
+        return self.revoked_at is None and self.expires_at > timezone.now()
+
+    @property
+    def device_label(self):
+        ua = self.user_agent or ''
+        if 'iPhone' in ua:
+            dev = 'iPhone'
+        elif 'iPad' in ua:
+            dev = 'iPad'
+        elif 'Android' in ua:
+            dev = 'Android'
+        elif 'Macintosh' in ua:
+            dev = 'Mac'
+        elif 'Windows' in ua:
+            dev = 'Windows'
+        elif 'Linux' in ua:
+            dev = 'Linux'
+        else:
+            dev = 'Urządzenie'
+        return f'{dev} · {"aplikacja" if self.is_app else "przeglądarka"}'
+
+
+class InvestorAccessLog(models.Model):
+    """Dziennik dostępu do panelu inwestycji: logowania i pobrania plików."""
+    ACTION_CHOICES = [
+        ('login', 'Logowanie'),
+        ('login_new_device', 'Logowanie z nowego urządzenia'),
+        ('logout', 'Wylogowanie'),
+        ('logout_all', 'Wylogowanie ze wszystkich urządzeń'),
+        ('revoked', 'Sesja unieważniona'),
+        ('view', 'Otwarcie panelu'),
+        ('download', 'Pobranie dokumentu'),
+        ('preview', 'Podgląd dokumentu'),
+        ('model_ar', 'Model AR'),
+        ('rate_limited', 'Zablokowane — za dużo pobrań'),
+    ]
+    created_at = models.DateTimeField('Kiedy', auto_now_add=True, db_index=True)
+    user = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name='investor_access_logs', verbose_name='Użytkownik')
+    username = models.CharField('Login', max_length=150, blank=True)
+    action = models.CharField('Zdarzenie', max_length=20, choices=ACTION_CHOICES, db_index=True)
+    investment = models.ForeignKey(Investment, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='access_logs', verbose_name='Inwestycja')
+    document = models.ForeignKey(InvestmentDocument, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='access_logs', verbose_name='Dokument')
+    detail = models.CharField('Szczegóły', max_length=300, blank=True)
+    ip_address = models.GenericIPAddressField('IP', null=True, blank=True)
+    user_agent = models.CharField('Przeglądarka', max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Wpis dziennika (panel inwestycji)'
+        verbose_name_plural = 'Dziennik dostępu (panel inwestycji)'
+
+    def __str__(self):
+        return f'{self.created_at:%Y-%m-%d %H:%M} {self.username} {self.get_action_display()}'
