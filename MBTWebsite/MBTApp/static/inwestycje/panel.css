@@ -584,3 +584,5 @@ body { overflow-x: clip; }
 .pi-security__note { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; font-size: 14px; }
 .pi-security__note i { color: var(--blue); }
 .pi-devices strong em { display: inline-block; white-space: nowrap; margin: 2px 0 0 6px; }
+.pi-alert--info { background: var(--tint); border-color: var(--tint-2); }
+.pi-alert--info i { color: var(--blue); }

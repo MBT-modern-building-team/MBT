@@ -17,6 +17,10 @@
     });
   }
 
+  // strona przywrócona z pamięci przeglądarki (wstecz / stara karta) ma nieaktualny
+  // token formularza — przeładuj, zanim ktoś spróbuje się zalogować albo wylogować
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+
   // powitanie zależne od pory dnia
   var g = document.querySelector('[data-greeting]');
   if (g) {
@@ -40,7 +44,7 @@
     var el = document.createElement('div');
     el.className = 'pi-install';
     el.innerHTML =
-      '<img src="/static/inwestycje/icons/icon-192.png?v=10" alt="" width="52" height="52" class="pi-install__icon">' +
+      '<img src="/static/inwestycje/icons/icon-192.png?v=11" alt="" width="52" height="52" class="pi-install__icon">' +
       '<div class="pi-install__txt"><strong>Panel jako aplikacja</strong>' +
       '<span>Dodaj do ekranu głównego i otwieraj jednym dotknięciem.</span></div>' +
       '<button type="button" class="pi-install__btn">Dodaj</button>' +
@@ -79,7 +83,7 @@
     s.innerHTML =
       '<div class="pi-sheet__card">' +
       '<span class="pi-sheet__grab" aria-hidden="true"></span>' +
-      '<div class="pi-sheet__head"><img src="/static/inwestycje/icons/icon-192.png?v=10" alt="" width="56" height="56">' +
+      '<div class="pi-sheet__head"><img src="/static/inwestycje/icons/icon-192.png?v=11" alt="" width="56" height="56">' +
       '<div><strong>MBT Inwestycje</strong><span>Panel na ekranie głównym</span></div></div>' +
       '<ol class="pi-sheet__steps">' + steps + '</ol>' +
       '<button type="button" class="pi-btn pi-btn--cta pi-btn--block" data-close>Rozumiem</button></div>';

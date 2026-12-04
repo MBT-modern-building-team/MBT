@@ -33,6 +33,15 @@ def csrf_failure(request, reason=''):
     from django.utils.http import url_has_allowed_host_and_scheme
     from django.views.csrf import csrf_failure as default_csrf_failure
 
+    if request.path.startswith('/panel-inwestycji/'):
+        # Panel inwestycji: stara karta / token wymieniony przez logowanie w CMS.
+        # Zamiast strony 403 — świeży formularz logowania z krótką informacją.
+        from urllib.parse import urlencode
+        params = {'odswiezono': '1'}
+        nxt = request.POST.get('next') or ''
+        if nxt.startswith('/panel-inwestycji/'):
+            params['next'] = nxt
+        return HttpResponseRedirect('/panel-inwestycji/?' + urlencode(params))
     if request.path in LOGIN_PATHS:
         user = getattr(request, 'user', None)
         if user is not None and user.is_authenticated:

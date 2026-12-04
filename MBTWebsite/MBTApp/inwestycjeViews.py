@@ -88,11 +88,13 @@ def _current_session(request):
 
 
 def _end_invalid_session(request):
-    """Zalogowany w Django, ale bez ważnego wpisu sesji panelu -> wyloguj."""
-    if request.user.is_authenticated and _current_session(request) is None:
-        key = request.session.get(SESSION_KEY)
-        if key:
-            _log(request, 'revoked', detail='Sesja unieważniona lub wygasła')
+    """Sesja panelu unieważniona albo wygasła -> wyloguj (także z CMS: to ta sama sesja).
+
+    Zalogowany tylko w CMS (bez wpisu panelu) NIE jest wylogowywany — po prostu
+    loguje się dodatkowo do panelu.
+    """
+    if request.user.is_authenticated and request.session.get(SESSION_KEY) and _current_session(request) is None:
+        _log(request, 'revoked', detail='Sesja unieważniona lub wygasła')
         logout(request)
         return True
     return False
@@ -103,8 +105,7 @@ def investor_required(view):
     def wrapper(request, *args, **kwargs):
         rec = _current_session(request)
         if rec is None:
-            if request.user.is_authenticated:
-                _end_invalid_session(request)
+            _end_invalid_session(request)
             return _private(redirect(f'{LOGIN_URL}?next={request.path}'))
         request.investor_session = rec
         return view(request, *args, **kwargs)
@@ -157,10 +158,10 @@ def login_view(request):
     nxt = request.POST.get('next') or request.GET.get('next') or ''
     if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}) or not nxt.startswith(LOGIN_URL):
         nxt = ''
-    if request.user.is_authenticated:
+    if _current_session(request) is not None:
         return _private(redirect(nxt or 'inwestycje_home'))
 
-    ctx = {'next': nxt}
+    ctx = {'next': nxt, 'refreshed': request.GET.get('odswiezono') == '1'}
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()[:150]
         password = request.POST.get('password', '')
@@ -261,7 +262,8 @@ def logout_all_view(request):
 @never_cache
 def home(request):
     """/panel-inwestycji/: logowanie, a po zalogowaniu lista lub od razu jedyna inwestycja."""
-    if not request.user.is_authenticated or _end_invalid_session(request):
+    if _current_session(request) is None:
+        _end_invalid_session(request)
         return login_view(request)
     investments = list(_visible_investments(request.user).prefetch_related('stages'))
     if len(investments) == 1 and not request.user.is_staff:
@@ -344,7 +346,7 @@ def _gauge(progress):
 # --------------------------------------------------------------------------- #
 # Aplikacja na ekranie głównym (PWA)
 # --------------------------------------------------------------------------- #
-PWA_VERSION = '10'  # podbij razem z ?v= w szablonach
+PWA_VERSION = '11'  # podbij razem z ?v= w szablonach
 
 
 def manifest(request):

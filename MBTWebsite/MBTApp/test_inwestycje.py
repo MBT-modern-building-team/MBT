@@ -400,3 +400,23 @@ class BezpieczenstwoPaneluTests(TestCase):
         r = c.post('/admin/MBTApp/investorsession/', {'action': 'revoke', '_selected_action': [sess.pk]})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.client.get('/panel-inwestycji/inwestycja-a/').status_code, 302)
+
+    def test_stary_formularz_bez_bledu_403(self):
+        c = Client(enforce_csrf_checks=True)
+        r = c.post('/panel-inwestycji/', {'username': 'inwestor-a', 'password': PW,
+                                          'next': '/panel-inwestycji/inwestycja-a/'})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('odswiezono=1', r['Location'])
+        r = c.get(r['Location'])
+        self.assertContains(r, 'otwarta zbyt długo')
+
+    def test_pracownik_z_cms_nie_jest_wylogowany(self):
+        su = User.objects.create_superuser('szef2', password=PW)
+        c = Client()
+        c.force_login(su)                                   # zalogowany tylko w CMS
+        r = c.get('/panel-inwestycji/inwestycja-a/')
+        self.assertEqual(r.status_code, 302)                # panel prosi o logowanie...
+        self.assertEqual(c.get('/panel-inwestycji/').status_code, 200)
+        self.assertEqual(c.get('/admin/').status_code, 200)  # ...ale CMS dalej działa
+        self.login(su, c)
+        self.assertEqual(c.get('/panel-inwestycji/inwestycja-a/').status_code, 200)
