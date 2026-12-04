@@ -18,6 +18,7 @@
     <form method="post" class="pi-login__form" novalidate>
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
+      <input type="hidden" name="app" value="{% if app %}1{% endif %}" data-app-flag>
       <h2>Zaloguj się</h2>
       <p class="pi-muted">Dane logowania otrzymałeś od opiekuna inwestycji w&nbsp;MBT.</p>
       {% if error %}<div class="pi-alert" role="alert"><i class="ri-error-warning-line"></i> {{ error }}</div>{% endif %}

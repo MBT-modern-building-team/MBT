@@ -251,6 +251,27 @@
     </div>
   </section>
 
+  <!-- ===================== BEZPIECZEŃSTWO KONTA ===================== -->
+  <section class="pi-section pi-security" id="konto">
+    <header class="pi-section__head">
+      <div><span class="pi-eyebrow pi-eyebrow--dark">Bezpieczeństwo</span><h2>Twoje urządzenia</h2></div>
+      <p class="pi-muted">Tu widzisz, gdzie jesteś zalogowany. Nie rozpoznajesz urządzenia? Wyloguj wszystkie i&nbsp;daj znać opiekunowi.</p>
+    </header>
+    <ul class="pi-devices">
+      {% for d in devices %}
+      <li{% if d.pk == current_session.pk %} class="is-current"{% endif %}>
+        <span class="pi-devices__ic"><i class="{% if 'iPhone' in d.device_label or 'Android' in d.device_label %}ri-smartphone-line{% elif 'iPad' in d.device_label %}ri-tablet-line{% else %}ri-computer-line{% endif %}"></i></span>
+        <div><strong>{{ d.device_label }}{% if d.pk == current_session.pk %} <em>to urządzenie</em>{% endif %}</strong>
+          <span>Ostatnio: {{ d.last_seen|date:"d.m.Y H:i" }} · sesja do {{ d.expires_at|date:"d.m.Y H:i" }}</span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'inwestycje_logout_all' %}" class="pi-devices__form">{% csrf_token %}
+      <button type="submit" class="pi-btn pi-btn--ghost"><i class="ri-shield-keyhole-line"></i> Wyloguj ze wszystkich urządzeń</button>
+    </form>
+    <p class="pi-muted pi-security__note"><i class="ri-information-line"></i> Pobierane dokumenty PDF są oznaczane Twoim loginem i&nbsp;datą pobrania.</p>
+  </section>
+
   {% if others %}
   <section class="pi-section">
     <h3 class="pi-subhead">Inne inwestycje</h3>
@@ -264,6 +285,6 @@
 <div class="pi-lightbox" hidden><button type="button" class="pi-lightbox__close" aria-label="Zamknij"><i class="ri-close-line"></i></button><img alt=""></div>
 {% endblock %}
 {% block scripts %}
-<script src="/static/inwestycje/viewer.js?v=9" defer></script>
-<script src="/static/inwestycje/panel.js?v=9" defer></script>
+<script src="/static/inwestycje/viewer.js?v=10" defer></script>
+<script src="/static/inwestycje/panel.js?v=10" defer></script>
 {% endblock %}

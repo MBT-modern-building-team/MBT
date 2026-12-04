@@ -383,3 +383,20 @@ class BezpieczenstwoPaneluTests(TestCase):
 
     def test_bezpieczna_nazwa_pliku(self):
         self.assertEqual(inwestycje_private.safe_filename('../Umowa źródło.PDF'), 'Umowa-zrodo.pdf')
+
+    def test_cms_strony_bezpieczenstwa(self):
+        su = User.objects.create_superuser('szef', password=PW)
+        self.login(self.inwestor_a)                      # tworzy sesję i wpis w dzienniku
+        c = Client()
+        c.force_login(su)
+        r = c.get(f'/admin/MBTApp/investment/{self.inv_a.pk}/change/')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Wgraj do prywatnego magazynu')
+        self.assertContains(r, 'admin_upload.js')
+        self.assertEqual(c.get('/admin/MBTApp/investorsession/').status_code, 200)
+        r = c.get('/admin/MBTApp/investoraccesslog/')
+        self.assertContains(r, 'inwestor-a')
+        sess = InvestorSession.objects.get(user=self.inwestor_a)
+        r = c.post('/admin/MBTApp/investorsession/', {'action': 'revoke', '_selected_action': [sess.pk]})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.client.get('/panel-inwestycji/inwestycja-a/').status_code, 302)

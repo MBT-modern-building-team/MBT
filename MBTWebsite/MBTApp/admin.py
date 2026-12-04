@@ -6,6 +6,7 @@ na Vercel: Vercel Blob).
 """
 import types
 
+from django import forms as dj_forms
 from django.contrib import admin
 from django.db import models as dj_models
 from django.utils.html import format_html, format_html_join
@@ -30,7 +31,7 @@ ADMIN_GROUPS = (
     ('Dane firmy i zdjęcia', ('SiteConfig', 'SitePhotos')),
     ('Oznakowanie budowy', ('BannerTemplate', 'BannerDownload', 'UserProfile')),
     ('Ankiety', ('SurveyResponse',)),
-    ('Panel inwestycji', ('Investment', 'InvestorLoginAttempt')),
+    ('Panel inwestycji', ('Investment', 'InvestorSession', 'InvestorAccessLog', 'InvestorLoginAttempt')),
 )
 
 _original_get_app_list = admin.site.get_app_list
@@ -565,9 +566,31 @@ class InvestmentUpdateInline(admin.StackedInline):
     extra = 0
 
 
+class PrivateFileWidget(dj_forms.TextInput):
+    """Pole „Plik” z przyciskiem wgrania do prywatnego magazynu R2 (plik idzie prosto
+    z przeglądarki do bucketu, bez limitu 4,5 MB Vercela)."""
+
+    class Media:
+        js = ('inwestycje/admin_upload.js?v=1',)
+
+    def __init__(self, attrs=None):
+        super().__init__(attrs={'size': 46, **(attrs or {})})
+
+    def render(self, name, value, attrs=None, renderer=None):
+        field = super().render(name, value, attrs, renderer)
+        return format_html(
+            '<span class="pi-up">{}<button type="button" class="button pi-up-btn">Wgraj do prywatnego magazynu</button>'
+            '<input type="file" class="pi-up-file" hidden><small class="pi-up-status"></small></span>', field)
+
+
 class InvestmentDocumentInline(admin.TabularInline):
     model = models.InvestmentDocument
     extra = 0
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'file':
+            kwargs['widget'] = PrivateFileWidget()
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
 
 class InvestmentVisualInline(admin.TabularInline):
@@ -583,9 +606,64 @@ class InvestmentAdmin(admin.ModelAdmin):
     inlines = [InvestmentFactInline, InvestmentStageInline, InvestmentUpdateInline,
                InvestmentDocumentInline, InvestmentVisualInline]
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name in ('model_web', 'model_usdz'):
+            kwargs['widget'] = PrivateFileWidget()
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     @admin.display(description='Panel')
     def panel_link(self, obj):
         return format_html('<a href="/panel-inwestycji/{}/" target="_blank">Otwórz</a>', obj.slug)
 
 
 admin.site.register(models.InvestorLoginAttempt)
+
+
+@admin.register(models.InvestorSession)
+class InvestorSessionAdmin(admin.ModelAdmin):
+    list_display = ('user', 'device', 'ip_address', 'created_at', 'last_seen', 'expires_at', 'state')
+    list_filter = ('is_app', 'revoked_at')
+    search_fields = ('user__username', 'ip_address', 'user_agent')
+    readonly_fields = ('user', 'device_id', 'is_app', 'ip_address', 'user_agent', 'created_at',
+                       'last_seen', 'expires_at', 'revoked_at')
+    actions = ['revoke']
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description='Urządzenie')
+    def device(self, obj):
+        return obj.device_label
+
+    @admin.display(description='Stan')
+    def state(self, obj):
+        from django.utils import timezone
+        if obj.revoked_at:
+            return 'unieważniona'
+        return 'aktywna' if obj.expires_at > timezone.now() else 'wygasła'
+
+    @admin.action(description='Unieważnij (wyloguj) zaznaczone sesje')
+    def revoke(self, request, queryset):
+        from django.utils import timezone
+        n = queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+        self.message_user(request, f'Unieważniono sesji: {n}. Te urządzenia zostaną wylogowane przy następnym wejściu.')
+
+
+@admin.register(models.InvestorAccessLog)
+class InvestorAccessLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'username', 'action', 'investment', 'document', 'ip_address', 'detail')
+    list_filter = ('action', 'investment', 'created_at')
+    search_fields = ('username', 'ip_address', 'detail', 'document__title')
+    date_hierarchy = 'created_at'
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser

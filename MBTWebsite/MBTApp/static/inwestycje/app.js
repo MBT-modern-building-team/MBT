@@ -7,6 +7,8 @@
   var KEY = 'mbt-panel-install-dismissed';
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   document.documentElement.classList.toggle('pi-standalone', standalone);
+  // aplikacja z ekranu głównego -> dłuższa sesja (30 dni), przeglądarka -> 1 dzień
+  if (standalone) document.querySelectorAll('[data-app-flag]').forEach(function (i) { i.value = '1'; });
 
   var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if ('serviceWorker' in navigator && secure) {
@@ -38,7 +40,7 @@
     var el = document.createElement('div');
     el.className = 'pi-install';
     el.innerHTML =
-      '<img src="/static/inwestycje/icons/icon-192.png?v=9" alt="" width="52" height="52" class="pi-install__icon">' +
+      '<img src="/static/inwestycje/icons/icon-192.png?v=10" alt="" width="52" height="52" class="pi-install__icon">' +
       '<div class="pi-install__txt"><strong>Panel jako aplikacja</strong>' +
       '<span>Dodaj do ekranu głównego i otwieraj jednym dotknięciem.</span></div>' +
       '<button type="button" class="pi-install__btn">Dodaj</button>' +
@@ -77,7 +79,7 @@
     s.innerHTML =
       '<div class="pi-sheet__card">' +
       '<span class="pi-sheet__grab" aria-hidden="true"></span>' +
-      '<div class="pi-sheet__head"><img src="/static/inwestycje/icons/icon-192.png?v=9" alt="" width="56" height="56">' +
+      '<div class="pi-sheet__head"><img src="/static/inwestycje/icons/icon-192.png?v=10" alt="" width="56" height="56">' +
       '<div><strong>MBT Inwestycje</strong><span>Panel na ekranie głównym</span></div></div>' +
       '<ol class="pi-sheet__steps">' + steps + '</ol>' +
       '<button type="button" class="pi-btn pi-btn--cta pi-btn--block" data-close>Rozumiem</button></div>';

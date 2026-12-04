@@ -344,7 +344,7 @@ def _gauge(progress):
 # --------------------------------------------------------------------------- #
 # Aplikacja na ekranie głównym (PWA)
 # --------------------------------------------------------------------------- #
-PWA_VERSION = '9'  # podbij razem z ?v= w szablonach
+PWA_VERSION = '10'  # podbij razem z ?v= w szablonach
 
 
 def manifest(request):
