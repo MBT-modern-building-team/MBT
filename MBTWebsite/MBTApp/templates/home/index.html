@@ -629,7 +629,6 @@
         </div>
     </div> 
 
-    {% if awards %}
     <!--==============================
     Wyróżnienia i partnerstwa
     ==============================-->
@@ -643,6 +642,8 @@
                     </div>
                 </div>
             </div>
+            {% include 'partials/iso_block.html' %}
+            {% if awards %}
             <div class="row justify-content-center align-items-center gy-4">
                 {% for award in awards %}
                 <div class="col-auto px-4">
@@ -650,9 +651,9 @@
                 </div>
                 {% endfor %}
             </div>
+            {% endif %}
         </div>
     </div> 
-    {% endif %}
 
     <!--==============================
     Team Area  

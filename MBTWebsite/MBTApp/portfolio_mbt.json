@@ -441,19 +441,9 @@
       "foto": null
     },
     {
-      "slug": "jaroslaw-wawrzyk",
-      "imie_nazwisko": "Jarosław Wawrzyk",
-      "stanowisko": "Opiekun handlowy",
-      "grupa": "handlowy",
-      "opis": "Opieka nad Inwestorem od zapytania, przez ofertę, po podpisanie umowy.",
-      "region": null,
-      "kontakt": null,
-      "foto": null
-    },
-    {
-      "slug": "lukasz-liszka",
-      "imie_nazwisko": "Łukasz Liszka",
-      "stanowisko": "Opiekun handlowy",
+      "slug": "piotr-tonder",
+      "imie_nazwisko": "Piotr Tonder",
+      "stanowisko": "Manager ds. Handlowych",
       "grupa": "handlowy",
       "opis": "Opieka nad Inwestorem od zapytania, przez ofertę, po podpisanie umowy.",
       "region": null,

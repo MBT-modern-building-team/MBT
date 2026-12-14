@@ -1,0 +1,13 @@
+{% load i18n %}
+{# Blok certyfikatu ISO 9001:2015 (DEKRA). Znak DEKRA wstawiamy bez żadnych modyfikacji #}
+{# (bez przycinania, filtrów, zmiany proporcji) i z polem ochronnym, wg wytycznych DEKRA. #}
+<div class="iso-block">
+    <a class="iso-block__seal" href="{{ iso_pdf }}" target="_blank" rel="noopener" title="{% trans 'Zobacz certyfikat ISO 9001:2015 (PDF)' %}">
+        <img src="{{ iso_seal }}" alt="{% trans 'Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA' %}" width="800" height="343" loading="lazy">
+    </a>
+    <div class="iso-block__text">
+        <h3 class="iso-block__title">{% trans 'Certyfikat ISO 9001:2015' %}</h3>
+        <p>{% blocktranslate %}Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”.{% endblocktranslate %}</p>
+        <a class="btn style2 iso-block__btn" href="{{ iso_pdf }}" target="_blank" rel="noopener">{% trans 'Zobacz certyfikat' %} <i class="ri-arrow-right-up-line"></i></a>
+    </div>
+</div>

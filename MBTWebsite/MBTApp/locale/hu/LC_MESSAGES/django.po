@@ -2291,3 +2291,24 @@ msgstr "%(total)s referenciából %(n)s folyamatban van."
 
 msgid "Nasze kierownictwo"
 msgstr "Vezetőségünk"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr "Az ISO 9001:2015 tanúsítvány megtekintése (PDF)"
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr "Tanúsított ISO 9001 minőségirányítási rendszer — DEKRA védjegy"
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr "ISO 9001:2015 tanúsítvány"
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr "Minőségirányítási rendszerünket a független DEKRA Certification tanúsító szervezet ellenőrizte. A tanúsítvány kiterjed a tervezési szolgáltatásokra, valamint az építési beruházások generálkivitelezőként történő komplex megvalósítására „Kivitelezés” és „Tervezés és kivitelezés” konstrukcióban."
+
+msgid "Zobacz certyfikat"
+msgstr "Tanúsítvány megtekintése"
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr "ISO 9001:2015 TANÚSÍTVÁNY"
+
+msgid "Wybierz swojego opiekuna"
+msgstr "Válassza ki kapcsolattartóját"

@@ -17,12 +17,23 @@ NOINDEX_URL_NAMES = {
 }
 NOINDEX_URL_PREFIXES = ('oznakowanie_', 'board_')
 
+# Certyfikat ISO 9001:2015 (DEKRA) — znak i PDF w wersji językowej strony.
+# DEKRA udostępnia znak tylko po polsku, angielsku i niemiecku; pozostałe języki → EN.
+ISO_ASSETS = {
+    'pl': ('/static/img/iso/iso9001-dekra-pol.png', '/static/docs/iso/certyfikat-iso-9001-mbt-pl.pdf'),
+    'de': ('/static/img/iso/iso9001-dekra-ger.png', '/static/docs/iso/zertifikat-iso-9001-mbt-de.pdf'),
+    'en': ('/static/img/iso/iso9001-dekra-eng.png', '/static/docs/iso/certificate-iso-9001-mbt-en.pdf'),
+}
+
 
 def site_context(request):
     lang = getattr(request, 'LANGUAGE_CODE', 'pl')
     match = getattr(request, 'resolver_match', None)
     url_name = getattr(match, 'url_name', None) or ''
+    iso_seal, iso_pdf = ISO_ASSETS.get(lang, ISO_ASSETS['en'])
     return {
+        'iso_seal': iso_seal,
+        'iso_pdf': iso_pdf,
         'site': mbt_orm.get_site(lang),
         'articles': mbt_orm.get_articles(lang),
         'photos': mbt_orm.get_photos(),

@@ -2294,3 +2294,24 @@ msgstr "%(n)s of %(total)s projects are in progress."
 
 msgid "Nasze kierownictwo"
 msgstr "Our leadership"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr "View the ISO 9001:2015 certificate (PDF)"
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr "Certified Quality Management System ISO 9001 — DEKRA seal"
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr "ISO 9001:2015 Certificate"
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr "Our Quality Management System has been verified by the independent certification body DEKRA Certification. The certificate covers design services and the comprehensive delivery of construction projects as a General Contractor under the “Build” and “Design & Build” models."
+
+msgid "Zobacz certyfikat"
+msgstr "View certificate"
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr "ISO 9001:2015 CERTIFICATE"
+
+msgid "Wybierz swojego opiekuna"
+msgstr "Choose your specialist"

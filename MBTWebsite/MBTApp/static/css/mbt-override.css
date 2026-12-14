@@ -3185,3 +3185,48 @@ html, body {
 .mbt-seo__check li{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
 .mbt-seo__check li img{margin-top:4px;flex:0 0 auto}
 .mbt-seo__card a{color:var(--theme-color);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* ===== Certyfikat ISO 9001 (znak DEKRA) =====
+   Wytyczne DEKRA: znaku nie wolno przycinać, zmieniać koloru ani proporcji,
+   nic nie może na niego nachodzić; zachowujemy pole ochronne wokół znaku. */
+.iso-block {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    max-width: 980px;
+    margin: 0 auto 56px;
+    padding: 32px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    text-align: left;
+}
+.iso-block__seal {
+    flex: 0 0 auto;
+    display: block;
+    padding: 12px;
+}
+.iso-block__seal img,
+.footer-iso-seal img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    filter: none;
+    box-shadow: none;
+    object-fit: contain;
+}
+.iso-block__seal { width: 320px; }
+.iso-block__title { font-size: 26px; margin: 0 0 12px; }
+.iso-block__text p { margin: 0 0 20px; }
+.footer-iso-seal {
+    display: inline-block;
+    width: 200px;
+    max-width: 100%;
+    margin: 6px 0 10px;
+    padding: 8px 0;
+}
+@media (max-width: 767px) {
+    .iso-block { flex-direction: column; gap: 20px; text-align: center; padding: 24px 16px; }
+    .iso-block__seal { width: 260px; max-width: 100%; }
+}

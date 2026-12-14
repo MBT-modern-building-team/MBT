@@ -2294,3 +2294,24 @@ msgstr "%(n)s із %(total)s реалізацій у процесі."
 
 msgid "Nasze kierownictwo"
 msgstr "Наше керівництво"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr "Переглянути сертифікат ISO 9001:2015 (PDF)"
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr "Сертифікована система управління якістю ISO 9001 — знак DEKRA"
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr "Сертифікат ISO 9001:2015"
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr "Нашу систему управління якістю перевірив незалежний орган сертифікації DEKRA Certification. Сертифікат охоплює проєктні послуги та комплексну реалізацію будівельних інвестицій як генерального підрядника у форматах «Будівництво» та «Проєктування і будівництво»."
+
+msgid "Zobacz certyfikat"
+msgstr "Переглянути сертифікат"
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr "СЕРТИФІКАТ ISO 9001:2015"
+
+msgid "Wybierz swojego opiekuna"
+msgstr "Оберіть свого представника"

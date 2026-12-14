@@ -39,14 +39,14 @@ VOIV_REP = {
     'warmińsko-mazurskie': 'Marcin Kobryń',
     'podlaskie': 'Marcin Kobryń',
 
-    'podkarpackie': 'Jarosław Wawrzyk',
-    'małopolskie': 'Jarosław Wawrzyk',
-    'świętokrzyskie': 'Jarosław Wawrzyk',
-    'lubelskie': 'Jarosław Wawrzyk',
+    'podkarpackie': 'Piotr Tonder',
+    'małopolskie': 'Piotr Tonder',
+    'świętokrzyskie': 'Piotr Tonder',
+    'lubelskie': 'Piotr Tonder',
 
-    'zachodniopomorskie': 'Łukasz Liszka',
-    'pomorskie': 'Łukasz Liszka',
-    'kujawsko-pomorskie': 'Łukasz Liszka',
+    'zachodniopomorskie': 'Piotr Tonder',
+    'pomorskie': 'Piotr Tonder',
+    'kujawsko-pomorskie': 'Piotr Tonder',
 }
 
 VOIV_NAMES = {
@@ -69,11 +69,10 @@ VOIV_NAMES = {
 }
 
 REP_COVERAGE = {
-    'Łukasz Liszka': 'woj. zachodniopomorskie, pomorskie, kujawsko-pomorskie',
     'Agnieszka Grzelak': 'woj. dolnośląskie, wielkopolskie, lubuskie',
     'Karol Pinoczek': 'woj. śląskie, opolskie, łódzkie',
     'Marcin Kobryń': 'woj. mazowieckie, warmińsko-mazurskie, podlaskie',
-    'Jarosław Wawrzyk': 'woj. małopolskie, podkarpackie, świętokrzyskie, lubelskie',
+    'Piotr Tonder': 'woj. zachodniopomorskie, pomorskie, kujawsko-pomorskie, małopolskie, podkarpackie, świętokrzyskie, lubelskie',
 }
 
 # Rdzenie i odmiany nazw województw i krain geograficznych (kolejność ma kluczowe znaczenie!)

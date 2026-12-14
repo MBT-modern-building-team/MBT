@@ -2291,3 +2291,24 @@ msgstr "%(n)s von %(total)s Projekten sind in Ausführung."
 
 msgid "Nasze kierownictwo"
 msgstr "Unsere Führung"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr "ISO 9001:2015-Zertifikat ansehen (PDF)"
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr "Zertifiziertes Qualitätsmanagementsystem ISO 9001 — DEKRA-Siegel"
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr "Zertifikat ISO 9001:2015"
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr "Unser Qualitätsmanagementsystem wurde von der unabhängigen Zertifizierungsstelle DEKRA Certification geprüft. Das Zertifikat umfasst Planungsleistungen sowie die schlüsselfertige Realisierung von Bauvorhaben als Generalunternehmer in den Modellen „Bauen“ und „Planen und Bauen“."
+
+msgid "Zobacz certyfikat"
+msgstr "Zertifikat ansehen"
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr "ZERTIFIKAT ISO 9001:2015"
+
+msgid "Wybierz swojego opiekuna"
+msgstr "Wählen Sie Ihren Betreuer"

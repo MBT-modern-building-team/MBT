@@ -2291,3 +2291,24 @@ msgstr "%(n)s z %(total)s realizácií prebieha."
 
 msgid "Nasze kierownictwo"
 msgstr "Naše vedenie"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr "Zobraziť certifikát ISO 9001:2015 (PDF)"
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr "Certifikovaný systém manažérstva kvality ISO 9001 — značka DEKRA"
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr "Certifikát ISO 9001:2015"
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr "Náš systém manažérstva kvality overil nezávislý certifikačný orgán DEKRA Certification. Certifikát sa vzťahuje na projekčné služby a komplexnú realizáciu stavebných investícií ako generálny dodávateľ vo formách „Výstavba“ a „Projekt a výstavba“."
+
+msgid "Zobacz certyfikat"
+msgstr "Zobraziť certifikát"
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr "CERTIFIKÁT ISO 9001:2015"
+
+msgid "Wybierz swojego opiekuna"
+msgstr "Vyberte si svojho zástupcu"

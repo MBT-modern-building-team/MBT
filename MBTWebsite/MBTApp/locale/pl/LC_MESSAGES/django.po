@@ -424,3 +424,21 @@ msgstr "salony samochodowe"
 
 msgid "zrealizowanych inwestycji"
 msgstr "zrealizowanych inwestycji"
+
+msgid "Zobacz certyfikat ISO 9001:2015 (PDF)"
+msgstr ""
+
+msgid "Certyfikowany System Zarządzania Jakością ISO 9001 — znak DEKRA"
+msgstr ""
+
+msgid "Certyfikat ISO 9001:2015"
+msgstr ""
+
+msgid "Nasz System Zarządzania Jakością został zweryfikowany przez niezależną jednostkę certyfikującą DEKRA Certification. Certyfikat obejmuje realizację usług projektowych oraz kompleksową realizację inwestycji budowlanych w formule Generalnego Wykonawcy „Wybuduj” oraz „Zaprojektuj i Wybuduj”."
+msgstr ""
+
+msgid "Zobacz certyfikat"
+msgstr ""
+
+msgid "CERTYFIKAT ISO 9001:2015"
+msgstr ""
