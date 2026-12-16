@@ -1,7 +1,22 @@
 from django.shortcuts import render
 from django.http import Http404
+from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 from MBTApp import mbt_orm
+from MBTApp.article_format import article_blocks, plain_body
+
+SIDEBAR_LIMIT = 6
+
+
+def _plain_text(value):
+    return mbt_orm._plain_text(value or '').strip()
+
+
+def _with_teaser(article):
+    """Kopia artykułu z zajawką: skrót z CMS, a gdy go brak — początek treści."""
+    teaser = _plain_text(article.get('excerpt')) or plain_body(
+        article_blocks(article.get('text', ''), article.get('title', '')))
+    return {**article, 'teaser': teaser}
 
 
 def blog(request):
@@ -9,7 +24,7 @@ def blog(request):
     data = {
         'title': _('Blog'),
         'subTitle': _('Blog'),
-        'articles': mbt_orm.get_articles(lang),
+        'articles': [_with_teaser(a) for a in mbt_orm.get_articles(lang)],
     }
     return render(request, "news/blog.html", data)
 
@@ -20,24 +35,21 @@ def articleDetail(request, slug):
     if article is None:
         raise Http404(_("Artykuł nie istnieje"))
     article = dict(article)
-    import re
-    text = article.get('text', '')
-    paras = [p.strip() for p in re.split(r'(?=(?:Wprowadzenie|Roboty ziemne|Podsumowanie|Ekspresowa budowa|Początek roku|Jeszcze dekadę temu|Zarządzanie|Planowanie|Budowa|Inwestycja|Koszt|Certyfikaty|Ekologia|BREEAM|Rynek|Ceny))', text) if p.strip()]
-    if len(paras) < 2:
-        paras = [text[i:i+400].strip() for i in range(0, len(text), 400) if text[i:i+400].strip()]
-    article['paras'] = paras
-    
-    meta_desc = (article.get('excerpt') or text or '').strip()
+    blocks = article_blocks(article.get('text', ''), article.get('title', ''))
+    article['blocks'] = blocks
+
+    meta_desc = (_plain_text(article.get('excerpt')) or plain_body(blocks)).strip()
     if meta_desc:
-        meta_desc = re.sub(r'\s+', ' ', meta_desc)[:160].strip()
+        meta_desc = Truncator(' '.join(meta_desc.split())).chars(160)
     else:
         meta_desc = article.get('title')
-        
+
+    others = [a for a in mbt_orm.get_articles(lang) if a['slug'] != slug]
     data = {
         'title': article['title'],
         'meta_description': meta_desc,
         'subTitle': _('Blog'),
         'article': article,
-        'articles': mbt_orm.get_articles(lang),
+        'articles': others[:SIDEBAR_LIMIT],
     }
     return render(request, "news/blogDetails.html", data)

@@ -21,6 +21,7 @@ import re
 
 from django.conf import settings
 
+from MBTApp.article_format import strip_emoji
 from MBTApp import mbt_data
 
 import time
@@ -420,8 +421,8 @@ def get_articles(lang='pl'):
     try:
         arts = []
         for a in Article.objects.filter(published=True):
-            title = _t(a.t_title, lang, a.title)
-            excerpt = _t(a.t_excerpt, lang, a.excerpt)
+            title = strip_emoji(_t(a.t_title, lang, a.title))
+            excerpt = strip_emoji(_t(a.t_excerpt, lang, a.excerpt))
             arts.append({
                 'title': title,
                 'slug': a.slug,
@@ -446,8 +447,8 @@ def get_article_by_slug(slug, lang='pl'):
     try:
         a = Article.objects.get(slug=slug, published=True)
         return {
-            'title': _t(a.t_title, lang, a.title), 'slug': a.slug,
-            'excerpt': _t(a.t_excerpt, lang, a.excerpt), 'text': _t(a.t_text, lang, a.text), 'image': a.image, 'gallery': a.gallery,
+            'title': strip_emoji(_t(a.t_title, lang, a.title)), 'slug': a.slug,
+            'excerpt': strip_emoji(_t(a.t_excerpt, lang, a.excerpt)), 'text': _t(a.t_text, lang, a.text), 'image': a.image, 'gallery': a.gallery,
             'created': a.created,
         }
     except Article.DoesNotExist:

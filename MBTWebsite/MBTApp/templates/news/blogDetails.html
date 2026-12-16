@@ -11,7 +11,7 @@
             <div class="row gx-60 gy-40">
                 <div class="col-lg-8">
                     {% if article %}
-                    <div class="blog-card style2 mb-40">
+                    <div class="blog-card style2 mbt-article-cover mb-40">
                         <div class="blog-img">
                             {% if article.image %}
                             <img src="{{ article.image }}" alt="{{ article.title }}" width="800" height="600">
@@ -28,11 +28,15 @@
                             <a href="{% url 'blog' %}">{% trans "Budownictwo" %}</a>
                         </div>
                     </div>
-                    <div class="mbt-article-body" style="color:var(--body-color);font-size:16px;line-height:1.8;">
-                        {% for para in article.paras %}
-                        <p style="margin-bottom:18px;">{{ para }}</p>
-                        {% empty %}
-                        <p style="margin-bottom:18px;">{{ article.text }}</p>
+                    <div class="mbt-article-body">
+                        {% for block in article.blocks %}
+                        {% if block.type == 'h' %}
+                        <h3>{{ block.text }}</h3>
+                        {% elif block.type == 'li' %}
+                        <p class="mbt-article-point">{{ block.text|urlize }}</p>
+                        {% else %}
+                        <p>{{ block.text|urlize }}</p>
+                        {% endif %}
                         {% endfor %}
                     </div>
                     {% if article.gallery %}
